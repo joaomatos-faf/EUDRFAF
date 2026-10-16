@@ -291,6 +291,7 @@ export default function CloudStoragePage() {
         setFiles(data.files);
       } else {
         setFiles([]);
+        setFeedback({ type: "error", text: data.error || "Erro ao conectar com o catálogo de arquivos R2." });
       }
     } catch (err) {
       console.error("Erro ao carregar arquivos da nuvem:", err);

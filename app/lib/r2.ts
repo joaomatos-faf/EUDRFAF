@@ -186,7 +186,11 @@ export async function getR2PresignedUrl(key: string, expiresInSeconds = 900): Pr
   return `/api/r2/download?key=${encodeURIComponent(key)}&raw=true`;
 }
 
-export async function listR2Objects(prefix = "", includeAll = false): Promise<R2ObjectItem[]> {
+/**
+ * Lista objetos do bucket. Com `strict`, falhas são lançadas em vez de retornar [],
+ * para que o chamador não confunda erro de acesso com bucket vazio.
+ */
+export async function listR2Objects(prefix = "", includeAll = false, strict = false): Promise<R2ObjectItem[]> {
   try {
     const binding = getR2Binding();
 
@@ -291,8 +295,10 @@ export async function listR2Objects(prefix = "", includeAll = false): Promise<R2
       }
       return items;
     }
+    if (strict) throw new Error(`R2 respondeu com erro ${res.status}.`);
   } catch (err) {
     console.warn("⚠️ listR2Objects error:", err);
+    if (strict) throw err;
   }
   return [];
 }
