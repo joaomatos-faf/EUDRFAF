@@ -1,8 +1,20 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
+import { register } from "node:module";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
+
+// O bundle do worker importa "cloudflare:workers" estaticamente; no Node puro esse
+// esquema não existe, então resolvemos para um stub com env vazio.
+const cloudflareStubHooks = `
+export async function resolve(specifier, context, next) {
+  if (specifier.startsWith("cloudflare:")) {
+    return { url: "data:text/javascript,export const env = {}; export default { env };", shortCircuit: true };
+  }
+  return next(specifier, context);
+}`;
+register(`data:text/javascript,${encodeURIComponent(cloudflareStubHooks)}`);
 
 async function render() {
   const workerUrl = new URL("../dist/server/index.js", import.meta.url);

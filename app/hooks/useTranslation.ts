@@ -77,38 +77,38 @@ function syncUrlWithLocale(newLocale: Locale) {
   }
 }
 
+/**
+ * Detecta o idioma do cliente: URL (/en) > cookie compartilhado > localStorage > "pt"
+ */
+function detectClientLocale(): Locale {
+  const urlLocale = detectLocaleFromUrl();
+  if (urlLocale) return urlLocale;
+
+  const cookieLocale = getSharedLocaleCookie();
+  if (cookieLocale) return cookieLocale;
+
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    if (saved === "pt" || saved === "en") return saved;
+  } catch {}
+
+  return "pt";
+}
+
 export function useTranslation() {
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window !== "undefined") {
-      // 1. Prioridade para a URL (/en)
-      const urlLocale = detectLocaleFromUrl();
-      if (urlLocale) return urlLocale;
-
-      // 2. Cookie compartilhado entre todos os subdomínios
-      const cookieLocale = getSharedLocaleCookie();
-      if (cookieLocale) return cookieLocale;
-
-      // 3. LocalStorage
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY) as Locale;
-        if (saved === "pt" || saved === "en") return saved;
-      } catch {}
-    }
-    return "pt";
-  });
+  // Começa sempre em "pt" (igual ao HTML do servidor) para não quebrar a hidratação;
+  // o idioma real do cliente é aplicado após a montagem.
+  const [locale, setLocaleState] = useState<Locale>("pt");
 
   useEffect(() => {
-    // Sincroniza estado inicial e URL
-    const urlLoc = detectLocaleFromUrl();
-    const cookieLoc = getSharedLocaleCookie();
-    const activeLoc = urlLoc || cookieLoc || locale;
-
-    if (activeLoc !== locale) {
-      setLocaleState(activeLoc);
-    }
+    const activeLoc = detectClientLocale();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza com URL/cookie apenas após a hidratação
+    setLocaleState(activeLoc);
     setSharedLocaleCookie(activeLoc);
     syncUrlWithLocale(activeLoc);
+  }, []);
 
+  useEffect(() => {
     // Escuta evento customizado de troca de idioma disparado por qualquer componente
     const handleLocaleChange = (event: CustomEvent<Locale>) => {
       if (event.detail && (event.detail === "pt" || event.detail === "en")) {
@@ -122,7 +122,7 @@ export function useTranslation() {
     return () => {
       window.removeEventListener(LOCALE_CHANGE_EVENT as any, handleLocaleChange);
     };
-  }, [locale]);
+  }, []);
 
   const setLocale = useCallback((newLocale: Locale) => {
     setLocaleState(newLocale);

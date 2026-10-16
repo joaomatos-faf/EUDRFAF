@@ -34,33 +34,22 @@ function getSharedThemeCookie(): FafTheme | null {
 }
 
 export function useTheme() {
-  const [theme, setThemeState] = useState<FafTheme>(() => {
-    if (typeof window !== "undefined") {
-      // 1. Cookie compartilhado entre todos os subdomínios
-      const cookieTheme = getSharedThemeCookie();
-      if (cookieTheme) return cookieTheme;
-
-      // 2. LocalStorage
-      try {
-        const saved = localStorage.getItem(STORAGE_KEY) as FafTheme | null;
-        if (saved === "light" || saved === "dark") return saved;
-      } catch {}
-    }
-    return "dark";
-  });
+  // Começa sempre em "dark" (igual ao HTML do servidor) para não quebrar a hidratação;
+  // o tema salvo no cliente é aplicado após a montagem.
+  const [theme, setThemeState] = useState<FafTheme>("dark");
 
   useEffect(() => {
     // Sincroniza estado inicial e atributo HTML
     const cookieTheme = getSharedThemeCookie();
     let savedLocal: FafTheme | null = null;
     try {
-      savedLocal = localStorage.getItem(STORAGE_KEY) as FafTheme | null;
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved === "light" || saved === "dark") savedLocal = saved;
     } catch {}
 
-    const activeTheme = cookieTheme || savedLocal || theme;
-    if (activeTheme !== theme) {
-      setThemeState(activeTheme);
-    }
+    const activeTheme = cookieTheme || savedLocal || "dark";
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza com cookie/localStorage apenas após a hidratação
+    setThemeState(activeTheme);
     document.documentElement.setAttribute("data-theme", activeTheme);
     setSharedThemeCookie(activeTheme);
 
@@ -78,7 +67,7 @@ export function useTheme() {
       window.removeEventListener(THEME_CHANGE_EVENT as any, handleThemeChange);
       window.removeEventListener("storage", handleThemeChange as any);
     };
-  }, [theme]);
+  }, []);
 
   const setTheme = useCallback((newTheme: FafTheme) => {
     setThemeState(newTheme);
