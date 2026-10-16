@@ -13,7 +13,7 @@ export async function GET() {
   const timeout = setTimeout(() => controller.abort(), 30_000);
   try {
     const response = await fetch(APP_CONFIG.apis.ibgeMunicipalities, {
-      cache: "force-cache",
+      next: { revalidate: 86400 },
       headers: { accept: "application/json" },
       signal: controller.signal,
     });
