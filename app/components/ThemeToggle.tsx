@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useTheme } from "@/app/hooks/useTheme";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface ThemeToggleProps {
   style?: React.CSSProperties;
@@ -10,13 +11,15 @@ interface ThemeToggleProps {
 
 export function ThemeToggle({ style }: ThemeToggleProps) {
   const { isDark, toggleTheme } = useTheme();
+  const { tr } = useTranslation();
+  const label = isDark ? tr("Mudar para modo claro", "Switch to light mode") : tr("Mudar para modo escuro", "Switch to dark mode");
 
   return (
     <button
       onClick={toggleTheme}
       type="button"
-      title={isDark ? "Mudar para modo claro" : "Mudar para modo escuro"}
-      aria-label={isDark ? "Mudar para modo claro" : "Mudar para modo escuro"}
+      title={label}
+      aria-label={label}
       style={{
         display: "inline-flex",
         alignItems: "center",

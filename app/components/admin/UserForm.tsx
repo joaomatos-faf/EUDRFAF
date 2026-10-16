@@ -2,6 +2,7 @@
 
 import React from "react";
 import { ClientSelectAutocomplete } from "../ClientSelectAutocomplete";
+import { useTranslation } from "../../hooks/useTranslation";
 
 interface UserFormProps {
   newAdminUser: string;
@@ -34,13 +35,14 @@ export function UserForm({
   adminSuccessMsg,
   onAddUser,
 }: UserFormProps) {
+  const { tr } = useTranslation();
   return (
     <form onSubmit={onAddUser} style={{ background: "var(--canvas)", border: "1px solid var(--line)", borderRadius: "12px", padding: "16px", marginBottom: "24px" }}>
-      <h4 style={{ margin: "0 0 12px", fontSize: "13px", color: "var(--forest-950)", fontWeight: 700 }}>➕ Cadastrar Novo Usuário</h4>
+      <h4 style={{ margin: "0 0 12px", fontSize: "13px", color: "var(--forest-950)", fontWeight: 700 }}>➕ {tr("Cadastrar Novo Usuário", "Register New User")}</h4>
       <div style={{ display: "flex", flexDirection: "column", gap: "10px", marginBottom: "12px" }}>
         <div className="modal-grid-two">
           <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--forest-950)" }}>
-            Usuário (login) *
+            {tr("Usuário (login) *", "Username (login) *")}
             <input
               type="text"
               value={newAdminUser}
@@ -50,7 +52,7 @@ export function UserForm({
             />
           </label>
           <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--forest-950)" }}>
-            Senha *
+            {tr("Senha *", "Password *")}
             <input
               type="text"
               value={newAdminPass}
@@ -62,7 +64,7 @@ export function UserForm({
         </div>
         <div className="modal-grid-two">
           <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--forest-950)" }}>
-            Nome Completo *
+            {tr("Nome Completo *", "Full Name *")}
             <input
               type="text"
               value={newAdminFullName}
@@ -72,15 +74,15 @@ export function UserForm({
             />
           </label>
           <label style={{ fontSize: "11px", fontWeight: 700, color: "var(--forest-950)" }}>
-            Perfil de Acesso *
+            {tr("Perfil de Acesso *", "Access Profile *")}
             <select
               value={newAdminRole}
               onChange={(e) => setNewAdminRole(e.target.value as "admin" | "user" | "client")}
               style={{ width: "100%", marginTop: "4px", padding: "8px 10px", borderRadius: "6px", border: "1px solid var(--line)", fontSize: "13px", background: "var(--surface)" }}
             >
-              <option value="user">Usuário Operador (App + Contratos)</option>
-              <option value="admin">Administrador ADM (Acesso Total)</option>
-              <option value="client">🏢 Cliente / Importador (Apenas Portal)</option>
+              <option value="user">{tr("Usuário Operador (App + Contratos)", "Operator User (App + Contracts)")}</option>
+              <option value="admin">{tr("Administrador ADM (Acesso Total)", "Administrator (Full Access)")}</option>
+              <option value="client">🏢 {tr("Cliente / Importador (Apenas Portal)", "Client / Importer (Portal Only)")}</option>
             </select>
           </label>
         </div>
@@ -90,8 +92,8 @@ export function UserForm({
             <ClientSelectAutocomplete
               value={newAdminClientName}
               onChange={(name) => setNewAdminClientName(name)}
-              label="Nome da Empresa do Cliente (para vincular contratos)"
-              placeholder="Selecione uma empresa europeia ou cadastre nova..."
+              label={tr("Nome da Empresa do Cliente (para vincular contratos)", "Client Company Name (to link contracts)")}
+              placeholder={tr("Selecione uma empresa europeia ou cadastre nova...", "Select a European company or register a new one...")}
               required={true}
             />
           </div>
@@ -105,7 +107,7 @@ export function UserForm({
         type="submit"
         style={{ width: "100%", padding: "10px", borderRadius: "6px", background: "var(--forest-900)", color: "#fff", border: 0, fontWeight: 700, fontSize: "12px", cursor: "pointer" }}
       >
-        Salvar Novo Usuário
+        {tr("Salvar Novo Usuário", "Save New User")}
       </button>
     </form>
   );

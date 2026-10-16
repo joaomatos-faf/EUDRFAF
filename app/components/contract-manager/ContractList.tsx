@@ -2,6 +2,7 @@
 
 import { useState, useMemo } from "react";
 import type { ContractRecord } from "@/app/lib/contractStore";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface ContractListProps {
   contracts: ContractRecord[];
@@ -18,6 +19,7 @@ export function ContractList({
   onDownload,
   downloadingKey,
 }: ContractListProps) {
+  const { tr } = useTranslation();
   const [searchQuery, setSearchQuery] = useState("");
   
   const filteredContracts = useMemo(() => {
@@ -47,7 +49,7 @@ export function ContractList({
           type="text"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          placeholder="Buscar contratos (cliente, código, talhões...)"
+          placeholder={tr("Buscar contratos (cliente, código, talhões...)", "Search contracts (client, code, plots...)")}
           style={{
             width: "100%",
             padding: "10px 12px",
@@ -70,7 +72,7 @@ export function ContractList({
               fontSize: "13px",
             }}
           >
-            {searchQuery ? "Nenhum contrato encontrado para a busca." : "Nenhum contrato salvo ainda."}
+            {searchQuery ? tr("Nenhum contrato encontrado para a busca.", "No contracts match your search.") : tr("Nenhum contrato salvo ainda.", "No contracts saved yet.")}
           </div>
         ) : (
           filteredContracts.map((c) => {
@@ -133,7 +135,7 @@ export function ContractList({
                     }}
                   >
                     <p style={{ margin: 0 }}>
-                      <strong>{contractPlotsCount}</strong> talhões
+                      <strong>{contractPlotsCount}</strong> {tr("talhões", "plots")}
                     </p>
                     <p style={{ margin: 0 }}>
                       <strong>{contractTotalHectares.toFixed(2)}</strong> ha
@@ -156,7 +158,7 @@ export function ContractList({
                       fontWeight: 600,
                     }}
                   >
-                    Editar
+                    {tr("Editar", "Edit")}
                   </button>
                   
                   {firstPlotWithKey?.sourceGeojsonKey && (
@@ -179,7 +181,7 @@ export function ContractList({
                         fontWeight: 600,
                       }}
                     >
-                      {downloadingKey === firstPlotWithKey.sourceGeojsonKey ? "Baixando..." : "Baixar ZIP"}
+                      {downloadingKey === firstPlotWithKey.sourceGeojsonKey ? tr("Baixando...", "Downloading...") : tr("Baixar ZIP", "Download ZIP")}
                     </button>
                   )}
                   
@@ -197,7 +199,7 @@ export function ContractList({
                       fontWeight: 600,
                     }}
                   >
-                    Excluir
+                    {tr("Excluir", "Delete")}
                   </button>
                 </div>
               </div>

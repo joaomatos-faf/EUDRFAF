@@ -4,10 +4,12 @@ import { useEffect, useState } from "react";
 import { hashPassword } from "../lib/eudr";
 import { recordAuditLog } from "../lib/auditLogger";
 import type { UserProfile } from "../lib/types";
+import { useTranslation } from "./useTranslation";
 
 export type { UserProfile };
 
 export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
+  const { tr } = useTranslation();
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [loggedUserKey, setLoggedUserKey] = useState("");
   const [loggedUserName, setLoggedUserName] = useState<string>("");
@@ -139,11 +141,17 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
         recordAuditLog(userKey, fullName, "LOGIN", "ACESSO", `Usuário @${userKey} (${fullName}) realizou login via sessão segura.`);
         return true;
       } else {
-        setLoginError(data?.error || "Usuário ou senha incorretos.");
+        setLoginError(
+          res.status === 429
+            ? tr("Muitas tentativas de login. Aguarde alguns minutos e tente novamente.", "Too many login attempts. Wait a few minutes and try again.")
+            : res.status === 400
+              ? tr("Informe usuário e senha.", "Enter your username and password.")
+              : tr("Usuário ou senha incorretos.", "Incorrect username or password."),
+        );
         return false;
       }
     } catch {
-      setLoginError("Erro de conexão ao autenticar. Tente novamente.");
+      setLoginError(tr("Erro de conexão ao autenticar. Tente novamente.", "Connection error while signing in. Please try again."));
       return false;
     }
   };
@@ -171,7 +179,7 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
     const cleanUser = newAdminUser.trim().toLowerCase();
     const cleanName = newAdminFullName.trim();
     if (!cleanUser || !newAdminPass.trim() || !cleanName) {
-      setAdminErrorMsg("Preencha Usuário, Nome/Sobrenome e Senha.");
+      setAdminErrorMsg(tr("Preencha Usuário, Nome/Sobrenome e Senha.", "Fill in Username, Full Name and Password."));
       return;
     }
     const hashed = await hashPassword(newAdminPass.trim());
@@ -196,7 +204,7 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
     setNewAdminRole("user");
     setNewAdminClientName("");
     setAdminErrorMsg("");
-    setAdminSuccessMsg(`Usuário "${cleanUser}" (${cleanName}) criado com sucesso!`);
+    setAdminSuccessMsg(tr(`Usuário "${cleanUser}" (${cleanName}) criado com sucesso!`, `User "${cleanUser}" (${cleanName}) created successfully!`));
     setTimeout(() => setAdminSuccessMsg(""), 3000);
     loadUsersList();
   };
@@ -217,7 +225,7 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
 
   const handleDeleteUser = async (userKey: string) => {
     if (Object.keys(usersMap).length <= 1) {
-      alert("Você não pode excluir todos os usuários!");
+      alert(tr("Você não pode excluir todos os usuários!", "You cannot delete every user!"));
       return;
     }
     const updated = { ...usersMap };
@@ -234,16 +242,16 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
     const newCleanUser = editUsernameInput.trim().toLowerCase();
     const cleanName = editFullNameInput.trim();
     if (!newCleanUser) {
-      setAdminErrorMsg("Informe o Usuário (login).");
+      setAdminErrorMsg(tr("Informe o Usuário (login).", "Enter the username (login)."));
       return;
     }
     if (!cleanName) {
-      setAdminErrorMsg("Informe o Nome Completo.");
+      setAdminErrorMsg(tr("Informe o Nome Completo.", "Enter the full name."));
       return;
     }
 
     if (newCleanUser !== oldUserKey && usersMap[newCleanUser]) {
-      setAdminErrorMsg(`O usuário (login) "${newCleanUser}" já existe.`);
+      setAdminErrorMsg(tr(`O usuário (login) "${newCleanUser}" já existe.`, `The username "${newCleanUser}" already exists.`));
       return;
     }
 
@@ -292,20 +300,20 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
     setEditClientNameInput("");
     setEditNewPassInput("");
     setAdminErrorMsg("");
-    setAdminSuccessMsg(`Usuário "${newCleanUser}" atualizado com sucesso!`);
+    setAdminSuccessMsg(tr(`Usuário "${newCleanUser}" atualizado com sucesso!`, `User "${newCleanUser}" updated successfully!`));
     setTimeout(() => setAdminSuccessMsg(""), 3000);
     loadUsersList();
   };
 
   const handleChangePassword = async (userKey: string) => {
     if (!editNewPassInput.trim()) {
-      setAdminErrorMsg("Informe a nova senha.");
+      setAdminErrorMsg(tr("Informe a nova senha.", "Enter the new password."));
       return;
     }
 
     const profile = usersMap[userKey];
     if (!profile) {
-      setAdminErrorMsg("Usuário não encontrado.");
+      setAdminErrorMsg(tr("Usuário não encontrado.", "User not found."));
       return;
     }
 
@@ -322,7 +330,7 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
     setEditingCurrentPassInput("");
     setEditNewPassInput("");
     setAdminErrorMsg("");
-    setAdminSuccessMsg(`Sua senha foi alterada com sucesso!`);
+    setAdminSuccessMsg(tr("Sua senha foi alterada com sucesso!", "Your password was changed successfully!"));
     setTimeout(() => setAdminSuccessMsg(""), 3000);
     loadUsersList();
   };

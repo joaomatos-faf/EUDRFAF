@@ -1,6 +1,7 @@
 "use client";
 
 import React from "react";
+import { useTranslation } from "../hooks/useTranslation";
 
 interface NewProcessModalProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ export function NewProcessModal({
   currentSupplier,
   nextPlotIdPreview,
 }: NewProcessModalProps) {
+  const { locale, tr } = useTranslation();
   if (!isOpen) return null;
 
   return (
@@ -68,10 +70,10 @@ export function NewProcessModal({
             <span style={{ fontSize: "20px" }}>✨</span>
             <div>
               <h3 style={{ margin: 0, fontSize: "16.5px", fontWeight: 700, color: "#fff" }}>
-                Iniciar Novo Processo
+                {tr("Iniciar Novo Processo", "Start New Process")}
               </h3>
               <p style={{ margin: "2px 0 0", fontSize: "11px", color: "#b8c9c1" }}>
-                Selecione como prefere organizar o próximo talhão.
+                {tr("Selecione como prefere organizar o próximo talhão.", "Choose how you want to set up the next plot.")}
               </p>
             </div>
           </div>
@@ -121,17 +123,25 @@ export function NewProcessModal({
                   letterSpacing: "0.04em",
                 }}
               >
-                RECOMMENDED / MESMA FAZENDA
+                {tr("RECOMENDADO / MESMA FAZENDA", "RECOMMENDED / SAME FARM")}
               </span>
               <span style={{ color: "var(--forest-700)", fontWeight: 700, fontSize: "12px" }}>
                 {currentPlotId || "FAFDRAD-01"} ➔ {nextPlotIdPreview}
               </span>
             </div>
             <h4 style={{ margin: "4px 0 4px", color: "var(--forest-950)", fontSize: "14px", fontWeight: 750 }}>
-              🔁 Próximo Talhão (Mesmo Fornecedor)
+              🔁 {tr("Próximo Talhão (Mesmo Fornecedor)", "Next Plot (Same Supplier)")}
             </h4>
             <p style={{ margin: 0, color: "var(--muted)", fontSize: "11.5px", lineHeight: 1.45 }}>
-              Mantém Fornecedor {currentSupplier ? `("${currentSupplier}")` : ""}, Fazenda, Produtor, CAR e Município. Avança o código do talhão para <strong>{nextPlotIdPreview}</strong> e limpa somente os arquivos e o MapBiomas.
+              {locale === "en" ? (
+                <>
+                  Keeps Supplier {currentSupplier ? `("${currentSupplier}")` : ""}, Farm, Producer, CAR and Municipality. Advances the plot code to <strong>{nextPlotIdPreview}</strong> and clears only the files and the MapBiomas check.
+                </>
+              ) : (
+                <>
+                  Mantém Fornecedor {currentSupplier ? `("${currentSupplier}")` : ""}, Fazenda, Produtor, CAR e Município. Avança o código do talhão para <strong>{nextPlotIdPreview}</strong> e limpa somente os arquivos e o MapBiomas.
+                </>
+              )}
             </p>
           </div>
 
@@ -151,10 +161,18 @@ export function NewProcessModal({
             }}
           >
             <h4 style={{ margin: "0 0 4px", color: "var(--forest-950)", fontSize: "14px", fontWeight: 750 }}>
-              🆕 Novo Processo do Zero
+              🆕 {tr("Novo Processo do Zero", "New Process from Scratch")}
             </h4>
             <p style={{ margin: 0, color: "var(--muted)", fontSize: "11.5px", lineHeight: 1.45 }}>
-              Limpa <strong>todos</strong> os campos cadastrais e arquivos do processo anterior para começar um fornecedor ou região totalmente diferente.
+              {locale === "en" ? (
+                <>
+                  Clears <strong>all</strong> registration fields and files from the previous process to start a completely different supplier or region.
+                </>
+              ) : (
+                <>
+                  Limpa <strong>todos</strong> os campos cadastrais e arquivos do processo anterior para começar um fornecedor ou região totalmente diferente.
+                </>
+              )}
             </p>
           </div>
         </div>
@@ -182,7 +200,7 @@ export function NewProcessModal({
               cursor: "pointer",
             }}
           >
-            Cancelar
+            {tr("Cancelar", "Cancel")}
           </button>
         </div>
       </div>

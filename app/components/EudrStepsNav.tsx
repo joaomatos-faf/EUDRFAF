@@ -14,7 +14,7 @@ export function EudrStepsNav({ geometryLoaded, mapbiomasChecked, gfwChecked }: E
   const isChecked = Boolean(mapbiomasChecked ?? gfwChecked);
 
   return (
-    <nav className="steps" aria-label="Etapas do processo">
+    <nav className="steps" aria-label={locale === "en" ? "Process steps" : "Etapas do processo"}>
       <div className="step active">
         <i>1</i>
         <b>{locale === "en" ? "Identification" : "Identificação"}</b>

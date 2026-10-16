@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { DraftLotItem, DraftPlotItem } from "./types";
 import { PlotAutocompleteInput } from "./PlotAutocompleteInput";
 import type { PlotMasterRecord } from "@/app/lib/plotMasterData";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface LotEditorProps {
   lot: DraftLotItem;
@@ -34,6 +35,7 @@ export function LotEditor({
   onPlotFieldChange,
   onAddMultiplePlots,
 }: LotEditorProps) {
+  const { tr } = useTranslation();
   const [batchSearch, setBatchSearch] = useState("");
 
   const handleBatchAdd = () => {
@@ -107,7 +109,7 @@ export function LotEditor({
               fontSize: "13px",
               fontWeight: 700,
             }}
-            title="Remover lote"
+            title={tr("Remover lote", "Remove lot")}
             disabled={lotIndex === 0}
           >
             ×
@@ -133,7 +135,7 @@ export function LotEditor({
               borderRadius: "20px",
             }}
           >
-            {lot.plots.length} talhões
+            {lot.plots.length} {tr("talhões", "plots")}
           </span>
           <button
             type="button"
@@ -155,7 +157,7 @@ export function LotEditor({
               e.stopPropagation();
               onToggleCollapse(lotIndex);
             }}
-            title={lot.isCollapsed ? "Expandir" : "Recolher"}
+            title={lot.isCollapsed ? tr("Expandir", "Expand") : tr("Recolher", "Collapse")}
           >
             {lot.isCollapsed ? "+" : "−"}
           </button>
@@ -166,7 +168,7 @@ export function LotEditor({
       {lot.isCollapsed && (
         <div style={{ padding: "12px 18px", background: "rgba(15, 23, 42, 0.3)" }}>
           <p style={{ margin: "0 0 8px 0", fontSize: "12px", color: "#94a3b8" }}>
-            <strong>Região:</strong> {lot.region || "Não definida"}
+            <strong>{tr("Região", "Region")}:</strong> {lot.region || tr("Não definida", "Not set")}
           </p>
           <p style={{ margin: 0, fontSize: "12px", color: "#94a3b8" }}>
             <strong>Total:</strong> {lot.plots.reduce((sum, p) => sum + p.hectares, 0).toFixed(2)} ha
@@ -188,7 +190,7 @@ export function LotEditor({
           >
             <label>
               <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
-                Nome do lote
+                {tr("Nome do lote", "Lot name")}
               </small>
               <input
                 type="text"
@@ -207,7 +209,7 @@ export function LotEditor({
             </label>
             <label>
               <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
-                Região
+                {tr("Região", "Region")}
               </small>
               <input
                 type="text"
@@ -242,7 +244,7 @@ export function LotEditor({
               type="text"
               value={batchSearch}
               onChange={(e) => setBatchSearch(e.target.value)}
-              placeholder="Buscar no cadastro mestre (por código, produtor, fornecedor...)"
+              placeholder={tr("Buscar no cadastro mestre (por código, produtor, fornecedor...)", "Search the master registry (by code, producer, supplier...)")}
               style={{
                 flex: 1,
                 padding: "8px 10px",
@@ -267,7 +269,7 @@ export function LotEditor({
                 fontWeight: 600,
               }}
             >
-              + Adicionar
+              + {tr("Adicionar", "Add")}
             </button>
           </div>
 
@@ -288,7 +290,7 @@ export function LotEditor({
               >
                 <div>
                   <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
-                    Código do Talhão *
+                    {tr("Código do Talhão *", "Plot Code *")}
                   </small>
                   <PlotAutocompleteInput
                     value={plot.plotId}
@@ -300,7 +302,7 @@ export function LotEditor({
                 </div>
                 <div>
                   <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
-                    Produtor
+                    {tr("Produtor", "Producer")}
                   </small>
                   <input
                     type="text"
@@ -319,7 +321,7 @@ export function LotEditor({
                 </div>
                 <div>
                   <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
-                    Fornecedor
+                    {tr("Fornecedor", "Supplier")}
                   </small>
                   <input
                     type="text"
@@ -338,7 +340,7 @@ export function LotEditor({
                 </div>
                 <div>
                   <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
-                    Fazenda
+                    {tr("Fazenda", "Farm")}
                   </small>
                   <input
                     type="text"
@@ -391,7 +393,7 @@ export function LotEditor({
                     }}
                     disabled={lot.plots.length === 1}
                   >
-                    Remover
+                    {tr("Remover", "Remove")}
                   </button>
                 </div>
               </div>
@@ -413,7 +415,7 @@ export function LotEditor({
               fontWeight: 600,
             }}
           >
-            + Adicionar Talhão a este Lote
+            + {tr("Adicionar Talhão a este Lote", "Add Plot to this Lot")}
           </button>
         </div>
       )}

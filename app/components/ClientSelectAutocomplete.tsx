@@ -6,6 +6,7 @@ import {
   getSavedClientsList,
   saveNewCustomClient,
 } from "@/app/lib/clientsStore";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface ClientSelectAutocompleteProps {
   value: string;
@@ -59,11 +60,14 @@ function getCountryFlag(country = ""): string {
 export function ClientSelectAutocomplete({
   value,
   onChange,
-  label = "Cliente / Importador Europeu *",
-  placeholder = "Selecione ou pesquise uma empresa...",
+  label: labelProp,
+  placeholder: placeholderProp,
   required = false,
   darkMode = false,
 }: ClientSelectAutocompleteProps) {
+  const { tr } = useTranslation();
+  const label = labelProp ?? tr("Cliente / Importador Europeu *", "European Client / Importer *");
+  const placeholder = placeholderProp ?? tr("Selecione ou pesquise uma empresa...", "Select or search for a company...");
   const [clients, setClients] = useState<EuropeanClientRecord[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -138,7 +142,7 @@ export function ClientSelectAutocomplete({
   const handleCreateNewCompany = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCompanyName.trim()) {
-      setErrorMsg("Informe o nome da empresa.");
+      setErrorMsg(tr("Informe o nome da empresa.", "Enter the company name."));
       return;
     }
 
@@ -153,7 +157,7 @@ export function ClientSelectAutocomplete({
       setErrorMsg("");
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Erro ao adicionar empresa.";
+        err instanceof Error ? err.message : tr("Erro ao adicionar empresa.", "Error adding the company.");
       setErrorMsg(msg);
     }
   };
@@ -203,7 +207,7 @@ export function ClientSelectAutocomplete({
               transition: "color 0.15s ease",
             }}
           >
-            <span>➕</span> Nova Empresa
+            <span>➕</span> {tr("Nova Empresa", "New Company")}
           </button>
         </div>
       )}
@@ -303,7 +307,7 @@ export function ClientSelectAutocomplete({
             {value && (
               <span
                 onClick={handleClearSelection}
-                title="Limpar seleção"
+                title={tr("Limpar seleção", "Clear selection")}
                 style={{
                   fontSize: "12px",
                   color: darkMode ? "#94a3b8" : "#94a3b8",
@@ -401,7 +405,7 @@ export function ClientSelectAutocomplete({
               <input
                 ref={searchInputRef}
                 type="text"
-                placeholder="Buscar cliente europeu ou país..."
+                placeholder={tr("Buscar cliente europeu ou país...", "Search European client or country...")}
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
                 style={{
@@ -440,7 +444,7 @@ export function ClientSelectAutocomplete({
                 }}
               >
                 <p style={{ margin: "0 0 10px", fontWeight: 500 }}>
-                  Nenhuma empresa encontrada para &quot;{searchTerm}&quot;.
+                  {tr("Nenhuma empresa encontrada para", "No company found for")} &quot;{searchTerm}&quot;.
                 </p>
                 <button
                   type="button"
@@ -462,7 +466,7 @@ export function ClientSelectAutocomplete({
                     boxShadow: "0 2px 6px rgba(9, 46, 32, 0.2)",
                   }}
                 >
-                  ➕ Cadastrar &quot;{searchTerm}&quot;
+                  ➕ {tr("Cadastrar", "Register")} &quot;{searchTerm}&quot;
                 </button>
               </div>
             ) : (
@@ -545,7 +549,7 @@ export function ClientSelectAutocomplete({
                         fontWeight: 600,
                       }}
                     >
-                      {client.country || "Europa"}
+                      {client.country || tr("Europa", "Europe")}
                     </span>
                   </button>
                 );
@@ -573,7 +577,7 @@ export function ClientSelectAutocomplete({
                 fontWeight: 600,
               }}
             >
-              🇪🇺 {clients.length} empresas europeias cadastradas
+              🇪🇺 {clients.length} {tr("empresas europeias cadastradas", "European companies registered")}
             </span>
             <button
               type="button"
@@ -594,7 +598,7 @@ export function ClientSelectAutocomplete({
                 gap: "3px",
               }}
             >
-              <span>➕</span> Cadastrar Nova
+              <span>➕</span> {tr("Cadastrar Nova", "Register New")}
             </button>
           </div>
         </div>
@@ -645,7 +649,7 @@ export function ClientSelectAutocomplete({
                     textTransform: "uppercase",
                   }}
                 >
-                  FAF EUDR • BASE DE CLIENTES
+                  FAF EUDR • {tr("BASE DE CLIENTES", "CLIENT DATABASE")}
                 </span>
                 <h3
                   style={{
@@ -655,7 +659,7 @@ export function ClientSelectAutocomplete({
                     fontWeight: 800,
                   }}
                 >
-                  🏢 Cadastrar Empresa Europeia
+                  🏢 {tr("Cadastrar Empresa Europeia", "Register European Company")}
                 </h3>
               </div>
               <button
@@ -698,7 +702,7 @@ export function ClientSelectAutocomplete({
                   color: darkMode ? "#a7f3d0" : "var(--forest-950, #0f261e)",
                 }}
               >
-                Nome da Empresa / Torrefação *
+                {tr("Nome da Empresa / Torrefação *", "Company / Roaster Name *")}
                 <input
                   type="text"
                   placeholder="Ex: Nordic Roastery AB"
@@ -729,10 +733,10 @@ export function ClientSelectAutocomplete({
                   color: darkMode ? "#a7f3d0" : "var(--forest-950, #0f261e)",
                 }}
               >
-                País Europeu de Destino
+                {tr("País Europeu de Destino", "European Destination Country")}
                 <input
                   type="text"
-                  placeholder="Ex: Alemanha, França, Suécia, Holanda..."
+                  placeholder={tr("Ex: Alemanha, França, Suécia, Holanda...", "e.g. Germany, France, Sweden, Netherlands...")}
                   value={newCompanyCountry}
                   onChange={(e) => setNewCompanyCountry(e.target.value)}
                   style={{
@@ -794,7 +798,7 @@ export function ClientSelectAutocomplete({
                     cursor: "pointer",
                   }}
                 >
-                  Cancelar
+                  {tr("Cancelar", "Cancel")}
                 </button>
                 <button
                   type="submit"
@@ -812,7 +816,7 @@ export function ClientSelectAutocomplete({
                     boxShadow: "0 4px 12px rgba(16, 185, 129, 0.3)",
                   }}
                 >
-                  Salvar e Selecionar
+                  {tr("Salvar e Selecionar", "Save and Select")}
                 </button>
               </div>
             </form>

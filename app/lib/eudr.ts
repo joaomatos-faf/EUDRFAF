@@ -18,6 +18,15 @@ export type ShapefileAttributes = {
 const encoder = new TextEncoder();
 
 /**
+ * Escolhe a mensagem pelo idioma ativo no navegador (cookie faf_eudr_locale).
+ * No servidor e nos testes, onde não há document, retorna sempre PT.
+ */
+function msg(pt: string, en: string): string {
+  if (typeof document === "undefined") return pt;
+  return /(?:^|; )faf_eudr_locale=en(?:;|$)/.test(document.cookie) ? en : pt;
+}
+
+/**
  * Conversão de coordenadas métricas UTM (Universal Transverse Mercator) para coordenadas geográficas WGS 84 (EPSG:4326).
  * Utiliza a formulação Transversa de Mercator baseada no elipsoide WGS84 / GRS80.
  *
@@ -107,7 +116,7 @@ export function normalizePosition(pos: Position, defaultZone = 23): Position {
 }
 
 function closeRing(ring: Position[]): Position[] {
-  if (ring.length < 3) throw new Error("O polígono precisa ter pelo menos três pontos.");
+  if (ring.length < 3) throw new Error(msg("O polígono precisa ter pelo menos três pontos.", "The polygon must have at least three points."));
   const normalizedRing = ring.map((p) => normalizePosition(p));
   const first = normalizedRing[0];
   const last = normalizedRing[normalizedRing.length - 1];
@@ -126,18 +135,18 @@ function coordinatesFromText(text: string): Position[] {
 
 function parseKml(text: string): GeometryData {
   const xml = new DOMParser().parseFromString(text, "application/xml");
-  if (xml.querySelector("parsererror")) throw new Error("O KML está inválido ou corrompido.");
+  if (xml.querySelector("parsererror")) throw new Error(msg("O KML está inválido ou corrompido.", "The KML is invalid or corrupted."));
   const polygons = Array.from(xml.getElementsByTagName("Polygon")).map((polygon) => {
     const outer = polygon.getElementsByTagName("outerBoundaryIs")[0]?.getElementsByTagName("coordinates")[0]?.textContent;
-    if (!outer) throw new Error("Foi encontrado um polígono sem limite externo.");
+    if (!outer) throw new Error(msg("Foi encontrado um polígono sem limite externo.", "A polygon without an outer boundary was found."));
     const holes = Array.from(polygon.getElementsByTagName("innerBoundaryIs")).map((boundary) => {
       const content = boundary.getElementsByTagName("coordinates")[0]?.textContent;
-      if (!content) throw new Error("Foi encontrado um limite interno inválido.");
+      if (!content) throw new Error(msg("Foi encontrado um limite interno inválido.", "An invalid inner boundary was found."));
       return coordinatesFromText(content);
     });
     return [coordinatesFromText(outer), ...holes];
   });
-  if (!polygons.length) throw new Error("Nenhum polígono foi encontrado no KML.");
+  if (!polygons.length) throw new Error(msg("Nenhum polígono foi encontrado no KML.", "No polygon was found in the KML."));
   return { polygons };
 }
 
@@ -153,7 +162,7 @@ function parseGeoJson(text: string): GeometryData {
     if (geometry?.type === "Polygon") polygons.push(geometry.coordinates as PolygonCoordinates);
     if (geometry?.type === "MultiPolygon") polygons.push(...(geometry.coordinates as PolygonCoordinates[]));
   });
-  if (!polygons.length) throw new Error("O GeoJSON não contém Polygon ou MultiPolygon.");
+  if (!polygons.length) throw new Error(msg("O GeoJSON não contém Polygon ou MultiPolygon.", "The GeoJSON does not contain a Polygon or MultiPolygon."));
   return { polygons: polygons.map((polygon) => polygon.map((ring) => closeRing(ring.map(([x, y]) => normalizePosition([Number(x), Number(y)]))))) };
 }
 
@@ -162,7 +171,7 @@ export async function parseGeometryFile(file: File): Promise<GeometryData> {
   const lower = file.name.toLowerCase();
   if (lower.endsWith(".kml")) return parseKml(text);
   if (lower.endsWith(".json") || lower.endsWith(".geojson")) return parseGeoJson(text);
-  throw new Error("Selecione um arquivo .kml, .geojson ou .json.");
+  throw new Error(msg("Selecione um arquivo .kml, .geojson ou .json.", "Select a .kml, .geojson or .json file."));
 }
 
 function ringArea(ring: Position[]): number {
@@ -324,7 +333,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
 
   if (!geometry || !geometry.polygons || geometry.polygons.length === 0) {
     result.valid = false;
-    result.errors.push("Nenhum polígono encontrado na geometria.");
+    result.errors.push(msg("Nenhum polígono encontrado na geometria.", "No polygon found in the geometry."));
     return result;
   }
 
@@ -344,7 +353,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
     const polygon = geometry.polygons[pIdx];
     if (!polygon || polygon.length === 0) {
       result.valid = false;
-      result.errors.push(`Polígono #${pIdx + 1} está vazio.`);
+      result.errors.push(msg(`Polígono #${pIdx + 1} está vazio.`, `Polygon #${pIdx + 1} is empty.`));
       continue;
     }
 
@@ -355,11 +364,13 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
     for (let rIdx = 0; rIdx < polygon.length; rIdx++) {
       const ring = polygon[rIdx];
       const isOuter = rIdx === 0;
-      const ringName = isOuter ? `Polígono #${pIdx + 1} (Anel Exterior)` : `Polígono #${pIdx + 1} (Furo #${rIdx})`;
+      const ringName = isOuter
+        ? msg(`Polígono #${pIdx + 1} (Anel Exterior)`, `Polygon #${pIdx + 1} (Outer Ring)`)
+        : msg(`Polígono #${pIdx + 1} (Furo #${rIdx})`, `Polygon #${pIdx + 1} (Hole #${rIdx})`);
 
       if (ring.length < 4) {
         result.valid = false;
-        result.errors.push(`${ringName} possui menos de 4 pontos (mínimo 3 vértices + fechamento).`);
+        result.errors.push(msg(`${ringName} possui menos de 4 pontos (mínimo 3 vértices + fechamento).`, `${ringName} has fewer than 4 points (minimum 3 vertices + closing point).`));
         continue;
       }
 
@@ -367,7 +378,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
       const first = ring[0];
       const last = ring[ring.length - 1];
       if (Math.abs(first[0] - last[0]) > 1e-7 || Math.abs(first[1] - last[1]) > 1e-7) {
-        result.warnings.push(`${ringName} não está explicitamente fechado no arquivo original; deve ser normalizado antes da exportação.`);
+        result.warnings.push(msg(`${ringName} não está explicitamente fechado no arquivo original; deve ser normalizado antes da exportação.`, `${ringName} is not explicitly closed in the original file; it must be normalized before export.`));
       }
 
       // Check coordinates bounds & coordinate inversion
@@ -377,18 +388,18 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
 
         if (isNaN(lng) || isNaN(lat)) {
           result.valid = false;
-          result.errors.push(`${ringName} contém coordenadas inválidas (NaN).`);
+          result.errors.push(msg(`${ringName} contém coordenadas inválidas (NaN).`, `${ringName} contains invalid coordinates (NaN).`));
           continue;
         }
 
         if (lng < -180 || lng > 180 || lat < -90 || lat > 90) {
           result.valid = false;
-          result.errors.push(`${ringName} possui coordenadas fora dos limites WGS84: [${lng}, ${lat}].`);
+          result.errors.push(msg(`${ringName} possui coordenadas fora dos limites WGS84: [${lng}, ${lat}].`, `${ringName} has coordinates outside the WGS84 limits: [${lng}, ${lat}].`));
         }
 
         // Detect swapped Lat/Lng in Brazil context (Brazil Latitude is negative -34 to +5, Longitude is negative -74 to -34)
         if (lat < -34 && lat > -75 && lng > -35 && lng < 6) {
-          result.warnings.push(`${ringName} pode ter coordenadas invertidas (Latitude/Longitude trocadas).`);
+          result.warnings.push(msg(`${ringName} pode ter coordenadas invertidas (Latitude/Longitude trocadas).`, `${ringName} may have inverted coordinates (Latitude/Longitude swapped).`));
         }
 
         minLng = Math.min(minLng, lng);
@@ -419,7 +430,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
         }
         if (hasSelfIntersection) {
           result.valid = false;
-          result.errors.push(`${ringName} possui auto-interseção (linhas cruzadas em formato de gravata/laço).`);
+          result.errors.push(msg(`${ringName} possui auto-interseção (linhas cruzadas em formato de gravata/laço).`, `${ringName} self-intersects (edges cross in a bow-tie shape).`));
         }
       }
 
@@ -429,7 +440,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
         const isHoleInside = ring.some((pt) => isPointInPolygon(pt, outerRing));
         if (!isHoleInside) {
           result.valid = false;
-          result.errors.push(`Furo #${rIdx} do Polígono #${pIdx + 1} está localizado fora do anel externo.`);
+          result.errors.push(msg(`Furo #${rIdx} do Polígono #${pIdx + 1} está localizado fora do anel externo.`, `Hole #${rIdx} of Polygon #${pIdx + 1} lies outside the outer ring.`));
         }
 
         // 2. Furo não pode cruzar os limites do anel externo
@@ -446,7 +457,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
           }
           if (crossesOuter) {
             result.valid = false;
-            result.errors.push(`Furo #${rIdx} do Polígono #${pIdx + 1} cruza os limites do anel externo.`);
+            result.errors.push(msg(`Furo #${rIdx} do Polígono #${pIdx + 1} cruza os limites do anel externo.`, `Hole #${rIdx} of Polygon #${pIdx + 1} crosses the outer ring boundary.`));
           }
         }
 
@@ -466,7 +477,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
             }
             if (intersectOtherHole) {
               result.valid = false;
-              result.errors.push(`Furo #${rIdx} e Furo #${h2} do Polígono #${pIdx + 1} se sobrepõem.`);
+              result.errors.push(msg(`Furo #${rIdx} e Furo #${h2} do Polígono #${pIdx + 1} se sobrepõem.`, `Hole #${rIdx} and Hole #${h2} of Polygon #${pIdx + 1} overlap.`));
             }
           }
         }
@@ -506,7 +517,7 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
           }
 
           if (edgesOverlap) {
-            result.warnings.push(`Sobreposição de limites detectada entre Polígono #${i + 1} e Polígono #${j + 1}. Verifique se os talhões são contíguos ou duplicados.`);
+            result.warnings.push(msg(`Sobreposição de limites detectada entre Polígono #${i + 1} e Polígono #${j + 1}. Verifique se os talhões são contíguos ou duplicados.`, `Boundary overlap detected between Polygon #${i + 1} and Polygon #${j + 1}. Check whether the plots are adjacent or duplicated.`));
           }
         }
       }
@@ -524,9 +535,9 @@ export function validatePolygonTopology(geometry: GeometryData | null): Topology
 
   if (result.stats.areaHa <= 0) {
     result.valid = false;
-    result.errors.push("A área calculada é zero ou negativa.");
+    result.errors.push(msg("A área calculada é zero ou negativa.", "The calculated area is zero or negative."));
   } else if (result.stats.areaHa > 50000) {
-    result.warnings.push(`A área calculada é excepcionalmente grande (${result.stats.areaHa.toFixed(2)} ha). Verifique se o arquivo não contém múltiplos talhões.`);
+    result.warnings.push(msg(`A área calculada é excepcionalmente grande (${result.stats.areaHa.toFixed(2)} ha). Verifique se o arquivo não contém múltiplos talhões.`, `The calculated area is exceptionally large (${result.stats.areaHa.toFixed(2)} ha). Check that the file does not contain multiple plots.`));
   }
 
   return result;

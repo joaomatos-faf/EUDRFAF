@@ -22,7 +22,7 @@ export function LandingPage({
   onOpenVerify,
 }: LandingPageProps) {
   const { isDark } = useTheme();
-  const { locale, t } = useTranslation();
+  const { locale, t, tr } = useTranslation();
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
 
   const gateways = [
@@ -113,7 +113,7 @@ export function LandingPage({
               color: "var(--brand-crimson)",
             }}
           >
-            Plataforma EUDR
+            {tr("Plataforma EUDR", "EUDR Platform")}
           </span>
         </a>
 
@@ -154,7 +154,7 @@ export function LandingPage({
                 cursor: "pointer",
               }}
             >
-              🔍 Verificar KML
+              🔍 {tr("Verificar KML", "Verify KML")}
             </a>
           )}
 
@@ -341,7 +341,7 @@ export function LandingPage({
           © {new Date().getFullYear()} FAF Coffees · Fazenda Ambiental Fortaleza
         </span>
         <span style={{ fontWeight: 600 }}>
-          Regulamento Europeu de Desmatamento (UE 2023/1115) · Padrão WGS84
+          {tr("Regulamento Europeu de Desmatamento (UE 2023/1115) · Padrão WGS84", "EU Deforestation Regulation (EU 2023/1115) · WGS84 Standard")}
         </span>
       </footer>
     </div>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslation } from "../hooks/useTranslation";
+
 type Props = {
   normalizedId: string;
   geometryLoaded: boolean;
@@ -29,31 +31,34 @@ export function ExportCard({
   onDownloadR2GeoJson,
   onOpenDueDiligence,
 }: Props) {
+  const { tr } = useTranslation();
+  const readyLabel = tr("Pronto", "Ready");
+  const pendingLabel = tr("Pendente", "Pending");
   return (
     <article className="side-card export-card">
-      <p className="section-kicker">Pacote final</p>
-      <h3>{normalizedId || "Código pendente"}</h3>
+      <p className="section-kicker">{tr("Pacote final", "Final package")}</p>
+      <h3>{normalizedId || tr("Código pendente", "Code pending")}</h3>
       <ul>
         <li>
           <span>GeoJSON EUDR</span>
-          <b>{geometryLoaded && normalizedId ? "Pronto" : "Pendente"}</b>
+          <b>{geometryLoaded && normalizedId ? readyLabel : pendingLabel}</b>
         </li>
         <li>
           <span>Shapefile (.zip)</span>
-          <b>{geometryLoaded && normalizedId ? "Pronto" : "Pendente"}</b>
+          <b>{geometryLoaded && normalizedId ? readyLabel : pendingLabel}</b>
         </li>
         <li>
-          <span>Linha da planilha</span>
-          <b>{normalizedId ? "Pronta" : "Pendente"}</b>
+          <span>{tr("Linha da planilha", "Spreadsheet row")}</span>
+          <b>{normalizedId ? readyLabel : pendingLabel}</b>
         </li>
       </ul>
 
       <button className="primary-button" disabled={!ready} onClick={onExportAll}>
-        Baixar pacote EUDR
+        {tr("Baixar pacote EUDR", "Download EUDR package")}
       </button>
       {!ready && (
         <p className="hint">
-          Preencha os campos com * e confirme os dois controles.
+          {tr("Preencha os campos com * e confirme os dois controles.", "Fill in the fields marked * and confirm both checks.")}
         </p>
       )}
 
@@ -96,7 +101,7 @@ export function ExportCard({
             gap: "6px",
           }}
         >
-          📄 Dossiê Due Diligence (PDF)
+          📄 {tr("Dossiê Due Diligence (PDF)", "Due Diligence Dossier (PDF)")}
         </button>
       )}
 
@@ -125,8 +130,8 @@ export function ExportCard({
           }}
         >
           {isPublishingR2
-            ? "⏳ Enviando GeoJSON para a Nuvem..."
-            : "🚀 Enviar GeoJSON para a Nuvem (R2)"}
+            ? tr("⏳ Enviando GeoJSON para a Nuvem...", "⏳ Uploading GeoJSON to the Cloud...")
+            : tr("🚀 Enviar GeoJSON para a Nuvem (R2)", "🚀 Upload GeoJSON to the Cloud (R2)")}
         </button>
 
         {lastPublishedR2Key && (
@@ -144,7 +149,7 @@ export function ExportCard({
               cursor: "pointer",
             }}
           >
-            📥 Baixar GeoJSON recém-enviado do R2
+            {tr("📥 Baixar GeoJSON recém-enviado do R2", "📥 Download the GeoJSON just uploaded to R2")}
           </button>
         )}
       </div>

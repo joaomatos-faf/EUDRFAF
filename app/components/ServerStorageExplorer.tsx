@@ -1,6 +1,8 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "../hooks/useTranslation";
+import { storageCategoryLabel } from "../lib/i18n";
 
 export interface R2FileRecord {
   key: string;
@@ -28,6 +30,7 @@ export function ServerStorageExplorer({
   userName,
   userRole,
 }: ServerStorageExplorerProps) {
+  const { locale, tr } = useTranslation();
   const [files, setFiles] = useState<R2FileRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +52,7 @@ export function ServerStorageExplorer({
     setError(null);
     try {
       const res = await fetch("/api/r2/all-files");
-      if (!res.ok) throw new Error(`Falha ao consultar servidor (${res.status})`);
+      if (!res.ok) throw new Error(tr(`Falha ao consultar servidor (${res.status})`, `Server request failed (${res.status})`));
       const data = await res.json();
       if (data.files && Array.isArray(data.files)) {
         setFiles(data.files);
@@ -59,7 +62,7 @@ export function ServerStorageExplorer({
         setFiles([]);
       }
     } catch (err: any) {
-      setError(err?.message || "Erro de conexão com o servidor R2.");
+      setError(err?.message || tr("Erro de conexão com o servidor R2.", "Connection error with the R2 server."));
     } finally {
       setLoading(false);
     }
@@ -83,7 +86,7 @@ export function ServerStorageExplorer({
     setPreviewContent(null);
     try {
       const res = await fetch(file.rawUrl);
-      if (!res.ok) throw new Error("Não foi possível carregar o conteúdo.");
+      if (!res.ok) throw new Error(tr("Não foi possível carregar o conteúdo.", "Could not load the content."));
       const text = await res.text();
       try {
         const parsed = JSON.parse(text);
@@ -92,7 +95,7 @@ export function ServerStorageExplorer({
         setPreviewContent(text.slice(0, 50000));
       }
     } catch (e: any) {
-      setPreviewContent(`Erro ao ler arquivo: ${e.message}`);
+      setPreviewContent(`${tr("Erro ao ler arquivo", "Error reading file")}: ${e.message}`);
     } finally {
       setPreviewLoading(false);
     }
@@ -243,7 +246,7 @@ export function ServerStorageExplorer({
                 letterSpacing: "-.02em",
               }}
             >
-              ☁️ Explorador da Nuvem & Servidor Central
+              ☁️ {tr("Explorador da Nuvem & Servidor Central", "Cloud Explorer & Central Server")}
             </h1>
           </div>
         </div>
@@ -316,7 +319,7 @@ export function ServerStorageExplorer({
                 transition: "all 0.15s ease",
               }}
             >
-              ✕ Voltar
+              ✕ {tr("Voltar", "Back")}
             </button>
           )}
         </div>
@@ -353,13 +356,13 @@ export function ServerStorageExplorer({
             }}
           >
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>
-              Total de Arquivos
+              {tr("Total de Arquivos", "Total Files")}
             </div>
             <div style={{ fontSize: "28px", fontWeight: 800, color: "#0f172a", marginTop: "4px" }}>
               {files.length}
             </div>
             <div style={{ fontSize: "12px", color: "#10b981", marginTop: "4px", fontWeight: 600 }}>
-              Armazenados no Cloudflare R2
+              {tr("Armazenados no Cloudflare R2", "Stored in Cloudflare R2")}
             </div>
           </div>
 
@@ -373,13 +376,13 @@ export function ServerStorageExplorer({
             }}
           >
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>
-              Armazenamento Ocupado
+              {tr("Armazenamento Ocupado", "Storage Used")}
             </div>
             <div style={{ fontSize: "28px", fontWeight: 800, color: "#0f172a", marginTop: "4px" }}>
               {totalSize}
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
-              Volume total de objetos
+              {tr("Volume total de objetos", "Total object volume")}
             </div>
           </div>
 
@@ -393,13 +396,13 @@ export function ServerStorageExplorer({
             }}
           >
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>
-              Contratos & Geometrias
+              {tr("Contratos & Geometrias", "Contracts & Geometries")}
             </div>
             <div style={{ fontSize: "28px", fontWeight: 800, color: "#10b981", marginTop: "4px" }}>
               {(categoriesCount["Contratos EUDR"] || 0) + (categoriesCount["Geometrias & Mapas"] || 0)}
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
-              Arquivos GeoJSON e Polígonos
+              {tr("Arquivos GeoJSON e Polígonos", "GeoJSON Files and Polygons")}
             </div>
           </div>
 
@@ -413,13 +416,13 @@ export function ServerStorageExplorer({
             }}
           >
             <div style={{ fontSize: "12px", color: "#64748b", fontWeight: 700, textTransform: "uppercase" }}>
-              Metadados & Sistema
+              {tr("Metadados & Sistema", "Metadata & System")}
             </div>
             <div style={{ fontSize: "28px", fontWeight: 800, color: "#6366f1", marginTop: "4px" }}>
               {categoriesCount["Metadados do Sistema"] || 0}
             </div>
             <div style={{ fontSize: "12px", color: "#64748b", marginTop: "4px" }}>
-              Usuários, logs e índices
+              {tr("Usuários, logs e índices", "Users, logs and indexes")}
             </div>
           </div>
         </div>
@@ -454,7 +457,7 @@ export function ServerStorageExplorer({
               </span>
               <input
                 type="text"
-                placeholder="Pesquisar por nome de arquivo, caminho (key), extensão ou categoria..."
+                placeholder={tr("Pesquisar por nome de arquivo, caminho (key), extensão ou categoria...", "Search by file name, path (key), extension or category...")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 style={{
@@ -472,7 +475,7 @@ export function ServerStorageExplorer({
 
             {/* Sort Dropdown */}
             <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <label style={{ fontSize: "12px", fontWeight: 700, color: "#64748b" }}>Ordenar:</label>
+              <label style={{ fontSize: "12px", fontWeight: 700, color: "#64748b" }}>{tr("Ordenar:", "Sort:")}</label>
               <select
                 value={`${sortBy}-${sortOrder}`}
                 onChange={(e) => {
@@ -491,12 +494,12 @@ export function ServerStorageExplorer({
                   cursor: "pointer",
                 }}
               >
-                <option value="date-desc">Data mais recente</option>
-                <option value="date-asc">Data mais antiga</option>
-                <option value="name-asc">Nome (A-Z)</option>
-                <option value="name-desc">Nome (Z-A)</option>
-                <option value="size-desc">Maior tamanho</option>
-                <option value="size-asc">Menor tamanho</option>
+                <option value="date-desc">{tr("Data mais recente", "Newest first")}</option>
+                <option value="date-asc">{tr("Data mais antiga", "Oldest first")}</option>
+                <option value="name-asc">{tr("Nome (A-Z)", "Name (A-Z)")}</option>
+                <option value="name-desc">{tr("Nome (Z-A)", "Name (Z-A)")}</option>
+                <option value="size-desc">{tr("Maior tamanho", "Largest first")}</option>
+                <option value="size-asc">{tr("Menor tamanho", "Smallest first")}</option>
               </select>
             </div>
           </div>
@@ -517,7 +520,7 @@ export function ServerStorageExplorer({
                 transition: "all 0.15s ease",
               }}
             >
-              Todos os Arquivos ({files.length})
+              {tr("Todos os Arquivos", "All Files")} ({files.length})
             </button>
 
             {Object.entries(categoriesCount).map(([cat, count]) => {
@@ -538,7 +541,7 @@ export function ServerStorageExplorer({
                     transition: "all 0.15s ease",
                   }}
                 >
-                  {cat} ({count})
+                  {storageCategoryLabel(cat, locale)} ({count})
                 </button>
               );
             })}
@@ -558,7 +561,7 @@ export function ServerStorageExplorer({
               fontWeight: 600,
             }}
           >
-            📋 Caminho copiado para a área de transferência: <strong>{copiedKey}</strong>
+            📋 {tr("Caminho copiado para a área de transferência", "Path copied to clipboard")}: <strong>{copiedKey}</strong>
           </div>
         )}
 
@@ -592,20 +595,20 @@ export function ServerStorageExplorer({
             <div style={{ padding: "60px 24px", textAlign: "center", color: "#64748b" }}>
               <div style={{ fontSize: "28px", marginBottom: "12px" }}>🔄</div>
               <div style={{ fontSize: "16px", fontWeight: 700, color: "#1e293b" }}>
-                Consultando bucket Cloudflare R2...
+                {tr("Consultando bucket Cloudflare R2...", "Querying the Cloudflare R2 bucket...")}
               </div>
               <div style={{ fontSize: "13px", marginTop: "4px" }}>
-                Listando todos os arquivos e diretórios disponíveis
+                {tr("Listando todos os arquivos e diretórios disponíveis", "Listing all available files and folders")}
               </div>
             </div>
           ) : filteredFiles.length === 0 ? (
             <div style={{ padding: "60px 24px", textAlign: "center", color: "#64748b" }}>
               <div style={{ fontSize: "28px", marginBottom: "12px" }}>📂</div>
               <div style={{ fontSize: "16px", fontWeight: 700, color: "#1e293b" }}>
-                Nenhum arquivo encontrado
+                {tr("Nenhum arquivo encontrado", "No files found")}
               </div>
               <div style={{ fontSize: "13px", marginTop: "4px" }}>
-                Tente ajustar os termos da busca ou selecione outra categoria.
+                {tr("Tente ajustar os termos da busca ou selecione outra categoria.", "Try adjusting the search terms or selecting another category.")}
               </div>
             </div>
           ) : (
@@ -630,12 +633,12 @@ export function ServerStorageExplorer({
                       letterSpacing: "0.5px",
                     }}
                   >
-                    <th style={{ padding: "16px 20px" }}>Arquivo / Nome</th>
-                    <th style={{ padding: "16px 16px" }}>Categoria</th>
-                    <th style={{ padding: "16px 16px" }}>Caminho no Servidor (Key)</th>
-                    <th style={{ padding: "16px 16px" }}>Tamanho</th>
-                    <th style={{ padding: "16px 16px" }}>Última Modificação</th>
-                    <th style={{ padding: "16px 20px", textAlign: "right" }}>Ações</th>
+                    <th style={{ padding: "16px 20px" }}>{tr("Arquivo / Nome", "File / Name")}</th>
+                    <th style={{ padding: "16px 16px" }}>{tr("Categoria", "Category")}</th>
+                    <th style={{ padding: "16px 16px" }}>{tr("Caminho no Servidor (Key)", "Server Path (Key)")}</th>
+                    <th style={{ padding: "16px 16px" }}>{tr("Tamanho", "Size")}</th>
+                    <th style={{ padding: "16px 16px" }}>{tr("Última Modificação", "Last Modified")}</th>
+                    <th style={{ padding: "16px 20px", textAlign: "right" }}>{tr("Ações", "Actions")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -680,7 +683,7 @@ export function ServerStorageExplorer({
                               display: "inline-block",
                             }}
                           >
-                            {file.category}
+                            {storageCategoryLabel(file.category, locale)}
                           </span>
                         </td>
 
@@ -690,7 +693,7 @@ export function ServerStorageExplorer({
                             <span style={{ wordBreak: "break-all" }}>{file.key}</span>
                             <button
                               onClick={() => handleCopyKey(file.key)}
-                              title="Copiar caminho"
+                              title={tr("Copiar caminho", "Copy path")}
                               style={{
                                 background: "none",
                                 border: "none",
@@ -712,7 +715,7 @@ export function ServerStorageExplorer({
 
                         {/* Last Modified */}
                         <td style={{ padding: "14px 16px", color: "#64748b", fontSize: "12.5px" }}>
-                          {new Date(file.lastModified).toLocaleString("pt-BR", {
+                          {new Date(file.lastModified).toLocaleString(locale === "en" ? "en-GB" : "pt-BR", {
                             day: "2-digit",
                             month: "2-digit",
                             year: "numeric",
@@ -739,7 +742,7 @@ export function ServerStorageExplorer({
                                   transition: "all 0.15s ease",
                                 }}
                               >
-                                👁️ Visualizar
+                                👁️ {tr("Visualizar", "Preview")}
                               </button>
                             )}
 
@@ -760,7 +763,7 @@ export function ServerStorageExplorer({
                                 boxShadow: "0 2px 6px rgba(16, 185, 129, 0.2)",
                               }}
                             >
-                              ⬇️ Baixar
+                              ⬇️ {tr("Baixar", "Download")}
                             </a>
                           </div>
                         </td>
@@ -836,7 +839,7 @@ export function ServerStorageExplorer({
                     fontWeight: 700,
                   }}
                 >
-                  ⬇️ Baixar
+                  ⬇️ {tr("Baixar", "Download")}
                 </a>
                 <button
                   onClick={() => setPreviewFile(null)}
@@ -850,7 +853,7 @@ export function ServerStorageExplorer({
                     fontWeight: 700,
                   }}
                 >
-                  ✕ Fechar
+                  ✕ {tr("Fechar", "Close")}
                 </button>
               </div>
             </div>
@@ -866,7 +869,7 @@ export function ServerStorageExplorer({
             >
               {previewLoading ? (
                 <div style={{ padding: "40px", textAlign: "center", color: "#94a3b8" }}>
-                  🔄 Carregando pré-visualização...
+                  🔄 {tr("Carregando pré-visualização...", "Loading preview...")}
                 </div>
               ) : (
                 <pre

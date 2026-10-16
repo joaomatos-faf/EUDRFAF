@@ -4,6 +4,7 @@ import { useMemo, useEffect, useState } from "react";
 import { MapContainer, TileLayer, GeoJSON, useMap } from "react-leaflet";
 import L from "leaflet";
 import { GeometryData, buildEudrGeoJson } from "./lib/eudr";
+import { useTranslation } from "./hooks/useTranslation";
 
 function BoundsFitter({ geojson }: { geojson: any }) {
   const map = useMap();
@@ -32,6 +33,7 @@ export default function MapPreviewComponent({
   const [selectedLayer, setSelectedLayer] = useState<"google" | "esri" | "osm" | "hybrid">("google");
   const [timelinePeriod, setTimelinePeriod] = useState<"2020" | "2026">("2026");
   const [isPlayingTimelapse, setIsPlayingTimelapse] = useState(false);
+  const { tr } = useTranslation();
 
   const geojson = useMemo(() => buildEudrGeoJson(geometry, plotName || "preview", plotArea || 0), [geometry, plotName, plotArea]);
 
@@ -95,7 +97,7 @@ export default function MapPreviewComponent({
       >
         {/* Seletor de Camada */}
         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ fontWeight: 800, color: "#34d399" }}>🛰️ SATÉLITE:</span>
+          <span style={{ fontWeight: 800, color: "#34d399" }}>🛰️ {tr("SATÉLITE", "SATELLITE")}:</span>
           {(["google", "esri", "hybrid", "osm"] as const).map((layerKey) => (
             <button
               key={layerKey}
@@ -112,14 +114,14 @@ export default function MapPreviewComponent({
                 textTransform: "uppercase",
               }}
             >
-              {layerKey === "google" ? "Google HD" : layerKey === "esri" ? "ESRI World" : layerKey === "hybrid" ? "Híbrido" : "OSM"}
+              {layerKey === "google" ? "Google HD" : layerKey === "esri" ? "ESRI World" : layerKey === "hybrid" ? tr("Híbrido", "Hybrid") : "OSM"}
             </button>
           ))}
         </div>
 
         {/* Linha do Tempo EUDR */}
         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ fontWeight: 800, color: "#facc15" }}>📅 ÉPOCA:</span>
+          <span style={{ fontWeight: 800, color: "#facc15" }}>📅 {tr("ÉPOCA", "PERIOD")}:</span>
           <button
             onClick={() => {
               setIsPlayingTimelapse(false);
@@ -136,7 +138,7 @@ export default function MapPreviewComponent({
               cursor: "pointer",
             }}
           >
-            Marco 2020
+            {tr("Marco 2020", "2020 Baseline")}
           </button>
           <button
             onClick={() => {
@@ -154,12 +156,12 @@ export default function MapPreviewComponent({
               cursor: "pointer",
             }}
           >
-            Atual (2026)
+            {tr("Atual (2026)", "Current (2026)")}
           </button>
 
           <button
             onClick={() => setIsPlayingTimelapse(!isPlayingTimelapse)}
-            title="Time-Lapse Comparativo Automático"
+            title={tr("Time-Lapse Comparativo Automático", "Automatic Comparison Time-Lapse")}
             style={{
               background: isPlayingTimelapse ? "#ef4444" : "rgba(52, 211, 153, 0.2)",
               color: isPlayingTimelapse ? "#ffffff" : "#34d399",
@@ -171,7 +173,7 @@ export default function MapPreviewComponent({
               cursor: "pointer",
             }}
           >
-            {isPlayingTimelapse ? "⏸️ Pausar" : "▶️ Time-Lapse"}
+            {isPlayingTimelapse ? tr("⏸️ Pausar", "⏸️ Pause") : "▶️ Time-Lapse"}
           </button>
         </div>
       </div>
@@ -230,9 +232,9 @@ export default function MapPreviewComponent({
             <span style={{ fontFamily: "monospace", color: "#a7f3d0" }}>{centerCoord.lat}, {centerCoord.lng}</span>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-            <span style={{ fontWeight: 800, color: "#facc15" }}>Época:</span>
-            <span>{timelinePeriod === "2020" ? "Marco Legal EUDR (Dez/2020)" : "Auditoria Satélite Atual (2026)"}</span>
-            <span style={{ color: "#34d399", fontWeight: 800 }}>· 🛡️ Zero Desmatamento</span>
+            <span style={{ fontWeight: 800, color: "#facc15" }}>{tr("Época", "Period")}:</span>
+            <span>{timelinePeriod === "2020" ? tr("Marco Legal EUDR (Dez/2020)", "EUDR Legal Cutoff (Dec/2020)") : tr("Auditoria Satélite Atual (2026)", "Current Satellite Audit (2026)")}</span>
+            <span style={{ color: "#34d399", fontWeight: 800 }}>· 🛡️ {tr("Zero Desmatamento", "Zero Deforestation")}</span>
           </div>
         </div>
       </div>

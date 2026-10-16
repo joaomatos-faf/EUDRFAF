@@ -1,5 +1,25 @@
 export type Locale = "pt" | "en";
 
+/** Rótulos em inglês das categorias de arquivo retornadas por /api/r2/all-files (valores em PT). */
+const STORAGE_CATEGORY_EN: Record<string, string> = {
+  "Contratos EUDR": "EUDR Contracts",
+  "Talhões EUDR": "EUDR Plots",
+  "Talhões Individuais": "Individual Plots",
+  "Polígonos": "Polygons",
+  "Geometrias & Mapas": "Geometries & Maps",
+  "Planilhas": "Spreadsheets",
+  "Planilhas de Dados": "Data Spreadsheets",
+  "Arquivos ZIP": "ZIP Archives",
+  "Arquivos Compactados (ZIP)": "Compressed Files (ZIP)",
+  "Metadados": "Metadata",
+  "Metadados do Sistema": "System Metadata",
+  "Documentos": "Documents",
+};
+
+export function storageCategoryLabel(category: string, locale: Locale): string {
+  return locale === "en" ? STORAGE_CATEGORY_EN[category] || category : category;
+}
+
 export const translations: Record<Locale, Record<string, string>> = {
   pt: {
     // Topbar & Navigation

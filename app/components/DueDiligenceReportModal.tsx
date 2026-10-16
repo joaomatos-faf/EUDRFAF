@@ -3,6 +3,7 @@
 import React from "react";
 import { FormState } from "@/app/hooks/useEudrForm";
 import { GeometryData, calculateAreaHectares } from "@/app/lib/eudr";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface DueDiligenceReportModalProps {
   isOpen: boolean;
@@ -19,7 +20,9 @@ export function DueDiligenceReportModal({
   geometry,
   verificationUrl,
 }: DueDiligenceReportModalProps) {
+  const { locale, tr } = useTranslation();
   if (!isOpen) return null;
+  const dateLocale = locale === "en" ? "en-GB" : "pt-BR";
 
   const areaHa = geometry ? calculateAreaHectares(geometry).toFixed(2) : "0.00";
   const points = geometry ? geometry.polygons.flat(2) : [];
@@ -96,7 +99,7 @@ export function DueDiligenceReportModal({
                 fontWeight: 700,
               }}
             >
-              UE 2023/1115 Homologado
+              {tr("UE 2023/1115 Homologado", "EU 2023/1115 Approved")}
             </span>
           </div>
 
@@ -117,7 +120,7 @@ export function DueDiligenceReportModal({
                 gap: "6px",
               }}
             >
-              🖨️ Imprimir / Salvar PDF
+              🖨️ {tr("Imprimir / Salvar PDF", "Print / Save PDF")}
             </button>
             <button
               onClick={onClose}
@@ -132,7 +135,7 @@ export function DueDiligenceReportModal({
                 cursor: "pointer",
               }}
             >
-              Fechar
+              {tr("Fechar", "Close")}
             </button>
           </div>
         </div>
@@ -148,18 +151,18 @@ export function DueDiligenceReportModal({
                 style={{ height: "42px", width: "auto", objectFit: "contain", marginBottom: "8px" }}
               />
               <div style={{ fontSize: "11px", fontWeight: 700, color: "#64748b", textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                Fazenda Ambiental Fortaleza · Departamento de Sustentabilidade
+                Fazenda Ambiental Fortaleza · {tr("Departamento de Sustentabilidade", "Sustainability Department")}
               </div>
             </div>
             <div style={{ textAlign: "right" }}>
               <h2 style={{ margin: 0, fontSize: "18px", fontWeight: 800, color: "#991b1b" }}>
-                DECLARAÇÃO DE DILIGÊNCIA PRÉVIA
+                {tr("DECLARAÇÃO DE DILIGÊNCIA PRÉVIA", "DUE DILIGENCE STATEMENT")}
               </h2>
               <div style={{ fontSize: "12px", color: "#475569", marginTop: "2px" }}>
-                Regulamento (UE) 2023/1115 · Padrão WGS84
+                {tr("Regulamento (UE) 2023/1115 · Padrão WGS84", "Regulation (EU) 2023/1115 · WGS84 Standard")}
               </div>
               <div style={{ fontSize: "11px", color: "#94a3b8", marginTop: "4px" }}>
-                Emitido em: {new Date().toLocaleDateString("pt-BR")} · {new Date().toLocaleTimeString("pt-BR")}
+                {tr("Emitido em", "Issued on")}: {new Date().toLocaleDateString(dateLocale)} · {new Date().toLocaleTimeString(dateLocale)}
               </div>
             </div>
           </div>
@@ -167,57 +170,60 @@ export function DueDiligenceReportModal({
           {/* Plot Identification Grid */}
           <div>
             <h4 style={{ margin: "0 0 12px", fontSize: "13px", fontWeight: 800, color: "#1e293b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              1. Identificação do Talhão e Produtor
+              {tr("1. Identificação do Talhão e Produtor", "1. Plot and Producer Identification")}
             </h4>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "12px", background: "#f8fafc", padding: "16px", borderRadius: "10px", border: "1px solid #e2e8f0", fontSize: "13px" }}>
-              <div><strong style={{ color: "#64748b" }}>Código do Talhão:</strong> <span style={{ fontWeight: 700, color: "#0f172a" }}>{form.plotId || "—"}</span></div>
-              <div><strong style={{ color: "#64748b" }}>Fazenda / Gleba:</strong> <span style={{ fontWeight: 600 }}>{form.farm || "—"}</span></div>
-              <div><strong style={{ color: "#64748b" }}>Produtor:</strong> <span style={{ fontWeight: 600 }}>{form.producer || "—"}</span></div>
-              <div><strong style={{ color: "#64748b" }}>Fornecedor:</strong> <span style={{ fontWeight: 600 }}>{form.supplier || "—"}</span></div>
-              <div><strong style={{ color: "#64748b" }}>Município / UF:</strong> <span style={{ fontWeight: 600 }}>{form.municipality || "—"} - {form.state || "—"}</span></div>
-              <div><strong style={{ color: "#64748b" }}>Região Cafeeira:</strong> <span style={{ fontWeight: 600 }}>{form.region || "—"}</span></div>
-              <div style={{ gridColumn: "span 2" }}><strong style={{ color: "#64748b" }}>Cadastro Ambiental Rural (CAR):</strong> <span style={{ fontFamily: "monospace", fontSize: "12px" }}>{form.car || "—"}</span></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Código do Talhão", "Plot Code")}:</strong> <span style={{ fontWeight: 700, color: "#0f172a" }}>{form.plotId || "—"}</span></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Fazenda / Gleba", "Farm / Parcel")}:</strong> <span style={{ fontWeight: 600 }}>{form.farm || "—"}</span></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Produtor", "Producer")}:</strong> <span style={{ fontWeight: 600 }}>{form.producer || "—"}</span></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Fornecedor", "Supplier")}:</strong> <span style={{ fontWeight: 600 }}>{form.supplier || "—"}</span></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Município / UF", "Municipality / State")}:</strong> <span style={{ fontWeight: 600 }}>{form.municipality || "—"} - {form.state || "—"}</span></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Região Cafeeira", "Coffee Region")}:</strong> <span style={{ fontWeight: 600 }}>{form.region || "—"}</span></div>
+              <div style={{ gridColumn: "span 2" }}><strong style={{ color: "#64748b" }}>{tr("Cadastro Ambiental Rural (CAR)", "Rural Environmental Registry (CAR)")}:</strong> <span style={{ fontFamily: "monospace", fontSize: "12px" }}>{form.car || "—"}</span></div>
             </div>
           </div>
 
           {/* Geospatial Metrics */}
           <div>
             <h4 style={{ margin: "0 0 12px", fontSize: "13px", fontWeight: 800, color: "#1e293b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              2. Métricas Geoespaciais (WGS 84 / EPSG:4326)
+              {tr("2. Métricas Geoespaciais (WGS 84 / EPSG:4326)", "2. Geospatial Metrics (WGS 84 / EPSG:4326)")}
             </h4>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "12px", background: "#f8fafc", padding: "16px", borderRadius: "10px", border: "1px solid #e2e8f0", fontSize: "13px" }}>
-              <div><strong style={{ color: "#64748b" }}>Área Mapeada:</strong> <div style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", marginTop: "2px" }}>{areaHa} ha</div></div>
-              <div><strong style={{ color: "#64748b" }}>Centroide GPS:</strong> <div style={{ fontSize: "12px", fontFamily: "monospace", marginTop: "4px" }}>Lat: {center.lat}<br/>Lng: {center.lng}</div></div>
-              <div><strong style={{ color: "#64748b" }}>Vértices:</strong> <div style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", marginTop: "2px" }}>{vertexCount} pontos</div></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Área Mapeada", "Mapped Area")}:</strong> <div style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", marginTop: "2px" }}>{areaHa} ha</div></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Centroide GPS", "GPS Centroid")}:</strong> <div style={{ fontSize: "12px", fontFamily: "monospace", marginTop: "4px" }}>Lat: {center.lat}<br/>Lng: {center.lng}</div></div>
+              <div><strong style={{ color: "#64748b" }}>{tr("Vértices", "Vertices")}:</strong> <div style={{ fontSize: "16px", fontWeight: 800, color: "#0f172a", marginTop: "2px" }}>{vertexCount} {tr("pontos", "points")}</div></div>
             </div>
           </div>
 
           {/* Compliance & Audit Results */}
           <div>
             <h4 style={{ margin: "0 0 12px", fontSize: "13px", fontWeight: 800, color: "#1e293b", textTransform: "uppercase", letterSpacing: "0.05em" }}>
-              3. Verificação de Desmatamento Zero (Marco 31/12/2020)
+              {tr("3. Verificação de Desmatamento Zero (Marco 31/12/2020)", "3. Zero Deforestation Verification (Cutoff 31/12/2020)")}
             </h4>
             <div style={{ padding: "16px", borderRadius: "10px", border: "1.5px solid #16a34a", background: "#f0fdf4", display: "flex", flexDirection: "column", gap: "10px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
                 <span style={{ fontSize: "18px", color: "#16a34a", fontWeight: 900 }}>✓</span>
                 <span style={{ fontSize: "14px", fontWeight: 800, color: "#166534" }}>
-                  CONFORME: Área sem registro de desmatamento ou conversão florestal pós-2020
+                  {tr("CONFORME: Área sem registro de desmatamento ou conversão florestal pós-2020", "COMPLIANT: No record of deforestation or forest conversion in the area after 2020")}
                 </span>
               </div>
               <p style={{ margin: 0, fontSize: "12px", color: "#14532d", lineHeight: 1.5 }}>
-                A geometria foi submetida a auditoria cruzada contra múltiplas bases geoespaciais oficiais nacionais e internacionais. Nenhuma perda de cobertura florestal ou supressão de vegetação nativa foi identificada após o marco temporal de 31 de dezembro de 2020 (Artigo 3º, alíneas a e b do Regulamento UE 2023/1115).
+                {tr(
+                  "A geometria foi submetida a auditoria cruzada contra múltiplas bases geoespaciais oficiais nacionais e internacionais. Nenhuma perda de cobertura florestal ou supressão de vegetação nativa foi identificada após o marco temporal de 31 de dezembro de 2020 (Artigo 3º, alíneas a e b do Regulamento UE 2023/1115).",
+                  "The geometry was cross-audited against multiple official national and international geospatial datasets. No loss of forest cover or clearing of native vegetation was identified after the cutoff date of 31 December 2020 (Article 3(a) and (b) of Regulation (EU) 2023/1115)."
+                )}
               </p>
               <div style={{ background: "#ffffff", padding: "10px 12px", borderRadius: "6px", border: "1px solid #bbf7d0", fontSize: "11px", color: "#166534", display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "6px" }}>
-                <div>• <strong>MapBiomas Brasil:</strong> Série 2020–2024 Verificada</div>
-                <div>• <strong>MapBiomas Alerta:</strong> Sem alertas de supressão</div>
+                <div>• <strong>MapBiomas Brasil:</strong> {tr("Série 2020–2024 Verificada", "2020–2024 Series Verified")}</div>
+                <div>• <strong>MapBiomas Alerta:</strong> {tr("Sem alertas de supressão", "No clearing alerts")}</div>
                 <div>• <strong>Global Forest Watch:</strong> Zero Tree Cover Loss</div>
-                <div>• <strong>EU Forest Observatory:</strong> Padrão EUFO Conforme</div>
-                <div>• <strong>SICAR / CAR:</strong> Cadastro Ambiental Rural Validado</div>
-                <div>• <strong>INPE / PRODES:</strong> Sem embargos ambientais federais</div>
+                <div>• <strong>EU Forest Observatory:</strong> {tr("Padrão EUFO Conforme", "EUFO Standard Compliant")}</div>
+                <div>• <strong>SICAR / CAR:</strong> {tr("Cadastro Ambiental Rural Validado", "Rural Environmental Registry Validated")}</div>
+                <div>• <strong>INPE / PRODES:</strong> {tr("Sem embargos ambientais federais", "No federal environmental embargoes")}</div>
               </div>
               {verificationUrl && (
                 <div style={{ marginTop: "4px", fontSize: "11px", color: "#166534", wordBreak: "break-all" }}>
-                  <strong>Link da Evidência Digital:</strong> {verificationUrl}
+                  <strong>{tr("Link da Evidência Digital", "Digital Evidence Link")}:</strong> {verificationUrl}
                 </div>
               )}
             </div>
@@ -227,13 +233,13 @@ export function DueDiligenceReportModal({
           <div style={{ marginTop: "20px", borderTop: "1px solid #e2e8f0", paddingTop: "24px", display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "40px" }}>
             <div style={{ textAlign: "center" }}>
               <div style={{ borderBottom: "1px solid #94a3b8", height: "40px" }}></div>
-              <div style={{ fontSize: "12px", fontWeight: 700, marginTop: "6px" }}>{form.mappedBy || "Responsável Técnico FAF"}</div>
-              <div style={{ fontSize: "11px", color: "#64748b" }}>Mapeamento e Geoprocessamento</div>
+              <div style={{ fontSize: "12px", fontWeight: 700, marginTop: "6px" }}>{form.mappedBy || tr("Responsável Técnico FAF", "FAF Technical Officer")}</div>
+              <div style={{ fontSize: "11px", color: "#64748b" }}>{tr("Mapeamento e Geoprocessamento", "Mapping and Geoprocessing")}</div>
             </div>
             <div style={{ textAlign: "center" }}>
               <div style={{ borderBottom: "1px solid #94a3b8", height: "40px" }}></div>
-              <div style={{ fontSize: "12px", fontWeight: 700, marginTop: "6px" }}>FAF Coffees Exportadora</div>
-              <div style={{ fontSize: "11px", color: "#64748b" }}>Certificação EUDR & Export Compliance</div>
+              <div style={{ fontSize: "12px", fontWeight: 700, marginTop: "6px" }}>{tr("FAF Coffees Exportadora", "FAF Coffees Exporter")}</div>
+              <div style={{ fontSize: "11px", color: "#64748b" }}>{tr("Certificação EUDR & Export Compliance", "EUDR Certification & Export Compliance")}</div>
             </div>
           </div>
         </div>

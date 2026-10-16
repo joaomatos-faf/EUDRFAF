@@ -1,6 +1,7 @@
 "use client";
 
 import type { MapbiomasCheck } from "../lib/types";
+import { useTranslation } from "../hooks/useTranslation";
 
 type Props = {
   carConfirmed: boolean;
@@ -17,10 +18,11 @@ export function HumanValidationCard({
   onMapbiomasConfirmedChange,
   mapbiomasCheck,
 }: Props) {
+  const { tr } = useTranslation();
   return (
     <article className="side-card checklist-card">
-      <p className="section-kicker">Controles obrigatórios</p>
-      <h3>Validação humana</h3>
+      <p className="section-kicker">{tr("Controles obrigatórios", "Required checks")}</p>
+      <h3>{tr("Validação humana", "Human validation")}</h3>
 
       <label className="check-row">
         <input
@@ -29,8 +31,8 @@ export function HumanValidationCard({
           onChange={(e) => onCarConfirmedChange(e.target.checked)}
         />
         <span>
-          <strong>CAR conferido</strong>
-          <small>Registro localizado e KML correto.</small>
+          <strong>{tr("CAR conferido", "CAR verified")}</strong>
+          <small>{tr("Registro localizado e KML correto.", "Registry found and KML correct.")}</small>
         </span>
       </label>
       <a
@@ -39,7 +41,7 @@ export function HumanValidationCard({
         target="_blank"
         rel="noreferrer"
       >
-        Abrir Registro Rural ↗
+        {tr("Abrir Registro Rural ↗", "Open Rural Registry ↗")}
       </a>
 
       <label className="check-row">
@@ -50,11 +52,11 @@ export function HumanValidationCard({
           onChange={(e) => onMapbiomasConfirmedChange(e.target.checked)}
         />
         <span>
-          <strong>Resultado MapBiomas revisado</strong>
+          <strong>{tr("Resultado MapBiomas revisado", "MapBiomas result reviewed")}</strong>
           <small>
             {mapbiomasCheck.checkedAt
-              ? "Confirme após interpretar a consulta automática."
-              : "Faça a consulta automática antes de confirmar."}
+              ? tr("Confirme após interpretar a consulta automática.", "Confirm after interpreting the automatic check.")
+              : tr("Faça a consulta automática antes de confirmar.", "Run the automatic check before confirming.")}
           </small>
         </span>
       </label>
@@ -66,7 +68,7 @@ export function HumanValidationCard({
             target="_blank"
             rel="noreferrer"
           >
-            🇧🇷 Abrir no MapBiomas Brasil ↗
+            🇧🇷 {tr("Abrir no MapBiomas Brasil ↗", "Open in MapBiomas Brazil ↗")}
           </a>
           <a
             className="text-link"
@@ -75,7 +77,7 @@ export function HumanValidationCard({
             rel="noreferrer"
             style={{ color: "var(--accent, #0284c7)" }}
           >
-            🌍 Abrir no Global Forest Watch ↗
+            🌍 {tr("Abrir no Global Forest Watch ↗", "Open in Global Forest Watch ↗")}
           </a>
         </div>
       )}

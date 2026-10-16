@@ -3,6 +3,7 @@ import type { FormState, MapbiomasCheck } from "../lib/types";
 import { EMPTY_MAPBIOMAS_CHECK, today } from "../lib/types";
 import type { GeometryData } from "../lib/eudr";
 import type { AuditLogEntry } from "../lib/auditLogger";
+import { useTranslation } from "./useTranslation";
 
 type AuditLogFn = (user: string, name: string, action: AuditLogEntry["action"], category: AuditLogEntry["category"], detail: string, plotId?: string) => void;
 
@@ -17,6 +18,7 @@ export function useMapbiomasCheck(
   loggedUserKey: string | null,
   setForm: React.Dispatch<React.SetStateAction<FormState>>,
 ) {
+  const { tr } = useTranslation();
   const [mapbiomasCheck, setMapbiomasCheck] = useState<MapbiomasCheck>(EMPTY_MAPBIOMAS_CHECK);
   const [mapbiomasConfirmed, setMapbiomasConfirmed] = useState(false);
 
@@ -58,7 +60,7 @@ export function useMapbiomasCheck(
         error?: string;
       };
 
-      if (!response.ok) throw new Error(result.error || "Não foi possível consultar o MapBiomas.");
+      if (!response.ok) throw new Error(result.error || tr("Não foi possível consultar o MapBiomas.", "Could not query MapBiomas."));
 
       setMapbiomasCheck({
         status: result.hasChanges ? "attention" : "clear",
@@ -85,10 +87,10 @@ export function useMapbiomasCheck(
       setMapbiomasCheck({
         ...EMPTY_MAPBIOMAS_CHECK,
         status: "error",
-        message: problem instanceof Error ? problem.message : "Não foi possível consultar o MapBiomas.",
+        message: problem instanceof Error ? problem.message : tr("Não foi possível consultar o MapBiomas.", "Could not query MapBiomas."),
       });
     }
-  }, [geometry, form, normalizedId, recordAuditLog, loggedUserKey, setForm]);
+  }, [geometry, form, normalizedId, recordAuditLog, loggedUserKey, setForm, tr]);
 
   return {
     mapbiomasCheck,

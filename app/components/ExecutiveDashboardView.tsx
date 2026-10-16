@@ -24,7 +24,8 @@ export default function ExecutiveDashboardView({
   userName = "FAF Coffees",
 }: ExecutiveDashboardProps) {
   const { isDark } = useTheme();
-  const { locale, t } = useTranslation();
+  const { locale, t, tr } = useTranslation();
+  const numberLocale = locale === "en" ? "en-US" : "pt-BR";
   const [selectedRegionFilter, setSelectedRegionFilter] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [masterPlots, setMasterPlots] = useState<PlotMasterRecord[]>([]);
@@ -266,49 +267,49 @@ export default function ExecutiveDashboardView({
       >
         <div>
           <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block" }}>
-            Área Total Certificada
+            {tr("Área Total Certificada", "Total Certified Area")}
           </span>
           <strong style={{ fontSize: "32px", fontWeight: 900, color: "var(--text-primary)", display: "block", marginTop: "2px" }}>
-            {stats.totalHectares.toLocaleString("pt-BR", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <span style={{ fontSize: "16px", color: "var(--brand-crimson)", fontWeight: 700 }}>ha</span>
+            {stats.totalHectares.toLocaleString(numberLocale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} <span style={{ fontSize: "16px", color: "var(--brand-crimson)", fontWeight: 700 }}>ha</span>
           </strong>
           <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-            {stats.totalPlots} talhões poligonais
+            {stats.totalPlots} {tr("talhões poligonais", "polygon plots")}
           </span>
         </div>
 
         <div>
           <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block" }}>
-            Produtores & Fazendas
+            {tr("Produtores & Fazendas", "Producers & Farms")}
           </span>
           <strong style={{ fontSize: "32px", fontWeight: 900, color: "var(--text-primary)", display: "block", marginTop: "2px" }}>
             {stats.uniqueProducers}
           </strong>
           <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-            {stats.uniqueFarms} fazendas ativas
+            {stats.uniqueFarms} {tr("fazendas ativas", "active farms")}
           </span>
         </div>
 
         <div>
           <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block" }}>
-            Conformidade EUDR
+            {tr("Conformidade EUDR", "EUDR Compliance")}
           </span>
           <strong style={{ fontSize: "32px", fontWeight: 900, color: "var(--status-success)", display: "block", marginTop: "2px" }}>
             100%
           </strong>
           <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-            Zero desmatamento pós-2020
+            {tr("Zero desmatamento pós-2020", "Zero deforestation post-2020")}
           </span>
         </div>
 
         <div>
           <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.06em", display: "block" }}>
-            Potencial Produtivo
+            {tr("Potencial Produtivo", "Production Potential")}
           </span>
           <strong style={{ fontSize: "32px", fontWeight: 900, color: "var(--text-primary)", display: "block", marginTop: "2px" }}>
-            ~{stats.estimatedBags.toLocaleString("pt-BR")} <span style={{ fontSize: "16px", color: "var(--brand-gold)", fontWeight: 700 }}>sc</span>
+            ~{stats.estimatedBags.toLocaleString(numberLocale)} <span style={{ fontSize: "16px", color: "var(--brand-gold)", fontWeight: 700 }}>{tr("sc", "bags")}</span>
           </strong>
           <span style={{ fontSize: "12px", color: "var(--text-secondary)" }}>
-            {stats.totalContracts} contratos vinculados
+            {stats.totalContracts} {tr("contratos vinculados", "linked contracts")}
           </span>
         </div>
       </div>
@@ -329,10 +330,10 @@ export default function ExecutiveDashboardView({
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "18px" }}>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: isDark ? "#ffffff" : "#1a0f0d" }}>
-              📍 Distribuição Geográfica por Região
+              📍 {tr("Distribuição Geográfica por Região", "Geographic Distribution by Region")}
             </h3>
             <span style={{ fontSize: "12px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 700 }}>
-              {stats.uniqueRegions.length} Regiões Produtoras
+              {stats.uniqueRegions.length} {tr("Regiões Produtoras", "Producing Regions")}
             </span>
           </div>
 
@@ -342,7 +343,7 @@ export default function ExecutiveDashboardView({
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "5px", fontSize: "13px" }}>
                   <span style={{ fontWeight: 700, color: isDark ? "#ffffff" : "#1a0f0d" }}>{r.region}</span>
                   <span style={{ color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 600 }}>
-                    {r.hectares.toFixed(1)} ha ({r.percentage.toFixed(1)}%) · {r.plotCount} talhões
+                    {r.hectares.toFixed(1)} ha ({r.percentage.toFixed(1)}%) · {r.plotCount} {tr("talhões", "plots")}
                   </span>
                 </div>
                 {/* Barra de Progresso em Vermelho & Ouro FAF */}
@@ -377,26 +378,26 @@ export default function ExecutiveDashboardView({
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px" }}>
             <span style={{ fontSize: "20px" }}>🇪🇺</span>
             <h3 style={{ margin: 0, fontSize: "16px", fontWeight: 800, color: isDark ? "#ffffff" : "#1a0f0d" }}>
-              Auditoria de Conformidade (EUDR 2023/1115)
+              {tr("Auditoria de Conformidade (EUDR 2023/1115)", "Compliance Audit (EUDR 2023/1115)")}
             </h3>
           </div>
 
           <div style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
             <div style={{ background: isDark ? "rgba(18, 9, 8, 0.7)" : "rgba(250, 238, 231, 0.6)", border: isDark ? "1px solid rgba(209, 160, 104, 0.25)" : "1px solid rgba(209, 160, 104, 0.35)", borderRadius: "12px", padding: "14px 16px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#16a34a", fontWeight: 700, fontSize: "13px", marginBottom: "3px" }}>
-                <span>✅ Marco Temporal Legal (Cutoff Date)</span>
+                <span>✅ {tr("Marco Temporal Legal (Cutoff Date)", "Legal Cutoff Date")}</span>
               </div>
               <p style={{ margin: 0, fontSize: "12.5px", color: isDark ? "#d4c4b6" : "#524239", lineHeight: 1.45 }}>
-                Todos os talhões cadastrados possuem comprovação histórica via satélite de ausência de desmatamento ou conversão florestal após <strong>31 de Dezembro de 2020</strong>.
+                {tr("Todos os talhões cadastrados possuem comprovação histórica via satélite de ausência de desmatamento ou conversão florestal após", "All registered plots have historical satellite evidence of no deforestation or forest conversion after")} <strong>{tr("31 de Dezembro de 2020", "31 December 2020")}</strong>.
               </p>
             </div>
 
             <div style={{ background: isDark ? "rgba(18, 9, 8, 0.7)" : "rgba(250, 238, 231, 0.6)", border: isDark ? "1px solid rgba(209, 160, 104, 0.25)" : "1px solid rgba(209, 160, 104, 0.35)", borderRadius: "12px", padding: "14px 16px" }}>
               <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#16a34a", fontWeight: 700, fontSize: "13px", marginBottom: "3px" }}>
-                <span>✅ Precisão Georreferenciada WGS84</span>
+                <span>✅ {tr("Precisão Georreferenciada WGS84", "WGS84 Georeferenced Precision")}</span>
               </div>
               <p style={{ margin: 0, fontSize: "12.5px", color: isDark ? "#d4c4b6" : "#524239", lineHeight: 1.45 }}>
-                Polígonos com 6 casas decimais de precisão submétrica, compatíveis com a plataforma da União Europeia (EUDR Information System).
+                {tr("Polígonos com 6 casas decimais de precisão submétrica, compatíveis com a plataforma da União Europeia (EUDR Information System).", "Polygons with 6 decimal places of sub-metre precision, compatible with the European Union platform (EUDR Information System).")}
               </p>
             </div>
 
@@ -405,7 +406,7 @@ export default function ExecutiveDashboardView({
                 <span>✅ Due Diligence Statement (DDS)</span>
               </div>
               <p style={{ margin: 0, fontSize: "12.5px", color: isDark ? "#d4c4b6" : "#524239", lineHeight: 1.45 }}>
-                Rastreabilidade ponta a ponta desde a fazenda até o lote contratado pelo cliente importador.
+                {tr("Rastreabilidade ponta a ponta desde a fazenda até o lote contratado pelo cliente importador.", "End-to-end traceability from the farm to the lot contracted by the importing client.")}
               </p>
             </div>
           </div>
@@ -427,10 +428,10 @@ export default function ExecutiveDashboardView({
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "12px", marginBottom: "18px" }}>
           <div>
             <h3 style={{ margin: 0, fontSize: "17px", fontWeight: 800, color: isDark ? "#ffffff" : "#1a0f0d" }}>
-              🏆 Principais Fazendas & Produtores Certificados
+              🏆 {tr("Principais Fazendas & Produtores Certificados", "Top Certified Farms & Producers")}
             </h3>
             <span style={{ fontSize: "12.5px", color: isDark ? "#d4c4b6" : "#5c4d44" }}>
-              Exibindo maiores áreas mapeadas por produtor
+              {tr("Exibindo maiores áreas mapeadas por produtor", "Showing the largest mapped areas per producer")}
             </span>
           </div>
 
@@ -448,7 +449,7 @@ export default function ExecutiveDashboardView({
                 outline: "none",
               }}
             >
-              <option value="ALL">Todas as Regiões</option>
+              <option value="ALL">{tr("Todas as Regiões", "All Regions")}</option>
               {stats.uniqueRegions.map((reg) => (
                 <option key={reg} value={reg}>{reg}</option>
               ))}
@@ -461,12 +462,12 @@ export default function ExecutiveDashboardView({
             <thead>
               <tr style={{ background: isDark ? "rgba(15, 8, 6, 0.95)" : "rgba(250, 238, 231, 0.95)", borderBottom: "1px solid rgba(209, 160, 104, 0.3)" }}>
                 <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800 }}>#</th>
-                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800 }}>PRODUTOR</th>
-                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800 }}>FAZENDA / SÍTIO</th>
-                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800 }}>REGIÃO</th>
-                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800, textAlign: "center" }}>TALHÕES</th>
-                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800, textAlign: "right" }}>ÁREA TOTAL</th>
-                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800, textAlign: "center" }}>STATUS EUDR</th>
+                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800 }}>{tr("PRODUTOR", "PRODUCER")}</th>
+                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800 }}>{tr("FAZENDA / SÍTIO", "FARM")}</th>
+                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800 }}>{tr("REGIÃO", "REGION")}</th>
+                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800, textAlign: "center" }}>{tr("TALHÕES", "PLOTS")}</th>
+                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800, textAlign: "right" }}>{tr("ÁREA TOTAL", "TOTAL AREA")}</th>
+                <th style={{ padding: "12px 16px", color: isDark ? "#dfa84a" : "#b37e33", fontWeight: 800, textAlign: "center" }}>{tr("STATUS EUDR", "EUDR STATUS")}</th>
               </tr>
             </thead>
             <tbody>
@@ -499,7 +500,7 @@ export default function ExecutiveDashboardView({
                         whiteSpace: "nowrap",
                       }}
                     >
-                      🛡️ 100% Conforme
+                      🛡️ {tr("100% Conforme", "100% Compliant")}
                     </span>
                   </td>
                 </tr>

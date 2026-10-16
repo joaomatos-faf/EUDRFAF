@@ -6,6 +6,7 @@ import { LotEditor } from "./LotEditor";
 import type { DraftLotItem } from "./types";
 import type { PlotMasterRecord } from "@/app/lib/plotMasterData";
 import type { ContractRecord } from "@/app/lib/contractStore";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface ContractFormProps {
   lots: DraftLotItem[];
@@ -62,6 +63,7 @@ export function ContractForm({
   onPlotFieldChange,
   onAddMultiplePlotsToLot,
 }: ContractFormProps) {
+  const { tr } = useTranslation();
   const isContractCodeDuplicate =
     !editingContractId && contractCode.trim()
       ? contracts.some(
@@ -83,17 +85,17 @@ export function ContractForm({
       >
         <label>
           <small style={{ display: "block", marginBottom: "6px", color: "#94a3b8", fontSize: "12px" }}>
-            Cliente *
+            {tr("Cliente *", "Client *")}
           </small>
           <ClientSelectAutocomplete
             value={clientName}
             onChange={onClientNameChange}
-            placeholder="Selecione o cliente..."
+            placeholder={tr("Selecione o cliente...", "Select the client...")}
           />
         </label>
         <label>
           <small style={{ display: "block", marginBottom: "6px", color: "#94a3b8", fontSize: "12px" }}>
-            Código do Contrato *
+            {tr("Código do Contrato *", "Contract Code *")}
           </small>
           <input
             type="text"
@@ -115,7 +117,7 @@ export function ContractForm({
           />
           {isContractCodeDuplicate && (
             <small style={{ color: "#f87171", fontSize: "11px", display: "block", marginTop: "4px" }}>
-              ⚠️ Código já existe. Informe um código diferente.
+              ⚠️ {tr("Código já existe. Informe um código diferente.", "This code already exists. Enter a different code.")}
             </small>
           )}
         </label>
@@ -134,12 +136,12 @@ export function ContractForm({
       >
         <div>
           <p style={{ margin: 0, fontSize: "12px", color: "#94a3b8" }}>
-            <strong>{lots.length}</strong> lotes · <strong>{totalPlotsCount}</strong> talhões
+            <strong>{lots.length}</strong> {tr("lotes", "lots")} · <strong>{totalPlotsCount}</strong> {tr("talhões", "plots")}
           </p>
         </div>
         <div style={{ textAlign: "right" }}>
           <p style={{ margin: 0, fontSize: "12px", color: "#94a3b8" }}>
-            Total de área
+            {tr("Total de área", "Total area")}
           </p>
           <p style={{ margin: 0, fontSize: "16px", fontWeight: 700, color: "#34d399" }}>
             {grandTotalHectares.toFixed(2)} ha
@@ -183,7 +185,7 @@ export function ContractForm({
             fontWeight: 600,
           }}
         >
-          + Adicionar Lote
+          + {tr("Adicionar Lote", "Add Lot")}
         </button>
         
         <button
@@ -200,7 +202,7 @@ export function ContractForm({
             fontWeight: 600,
           }}
         >
-          Cancelar
+          {tr("Cancelar", "Cancel")}
         </button>
         
         <button
@@ -220,7 +222,7 @@ export function ContractForm({
             fontWeight: 600,
           }}
         >
-          {isSaving ? "Salvando..." : editingContractId ? "Atualizar" : "Salvar"}
+          {isSaving ? tr("Salvando...", "Saving...") : editingContractId ? tr("Atualizar", "Update") : tr("Salvar", "Save")}
         </button>
       </div>
     </div>

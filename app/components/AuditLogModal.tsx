@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { AuditLogEntry, fetchAuditLogs, exportAuditLogsCsv } from "../lib/auditLogger";
 import { downloadBlob } from "../lib/eudr";
+import { useTranslation } from "../hooks/useTranslation";
 
 interface AuditLogModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface AuditLogModalProps {
 }
 
 export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
+  const { locale, tr } = useTranslation();
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState("");
@@ -42,6 +44,15 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
     const csvContent = exportAuditLogsCsv(filteredLogs);
     const filename = `eudr-logs-auditoria-${new Date().toISOString().slice(0, 10)}.csv`;
     downloadBlob(filename, new Blob([csvContent], { type: "text/csv;charset=utf-8" }));
+  };
+
+  const categoryLabels: Record<string, string> = {
+    ACESSO: tr("ACESSO", "ACCESS"),
+    USUARIOS: tr("USUÁRIOS", "USERS"),
+    GEOMETRIA: tr("GEOMETRIA", "GEOMETRY"),
+    MAPBIOMAS: "MAPBIOMAS",
+    GFW: "GFW",
+    EXPORTACAO: tr("EXPORTAÇÃO", "EXPORT"),
   };
 
   const getCategoryBadgeStyle = (category: AuditLogEntry["category"]) => {
@@ -108,10 +119,10 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
         >
           <div>
             <h3 style={{ margin: 0, fontSize: "18px", color: "var(--forest-950)", fontWeight: 700 }}>
-              📜 Trilha de Auditoria & Logs do Sistema
+              📜 {tr("Trilha de Auditoria & Logs do Sistema", "Audit Trail & System Logs")}
             </h3>
             <p style={{ margin: "4px 0 0", fontSize: "13px", color: "var(--muted)" }}>
-              Registro cronológico de todas as ações de usuários para governança e segurança EUDR.
+              {tr("Registro cronológico de todas as ações de usuários para governança e segurança EUDR.", "Chronological record of every user action for EUDR governance and security.")}
             </p>
           </div>
           <button
@@ -145,7 +156,7 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
           <div style={{ flex: "1 1 240px" }}>
             <input
               type="text"
-              placeholder="Buscar por talhão, usuário ou palavra-chave…"
+              placeholder={tr("Buscar por talhão, usuário ou palavra-chave…", "Search by plot, user or keyword…")}
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               style={{
@@ -173,13 +184,13 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
                 minHeight: "36px",
               }}
             >
-              <option value="TODAS">Todas Categorias</option>
-              <option value="ACESSO">🔑 Acesso / Login</option>
-              <option value="USUARIOS">👤 Usuários</option>
-              <option value="GEOMETRIA">🗺️ Geometria</option>
+              <option value="TODAS">{tr("Todas Categorias", "All Categories")}</option>
+              <option value="ACESSO">🔑 {tr("Acesso / Login", "Access / Login")}</option>
+              <option value="USUARIOS">👤 {tr("Usuários", "Users")}</option>
+              <option value="GEOMETRIA">🗺️ {tr("Geometria", "Geometry")}</option>
               <option value="MAPBIOMAS">🌿 MapBiomas</option>
               <option value="GFW">🌲 Global Forest Watch</option>
-              <option value="EXPORTACAO">📦 Exportação</option>
+              <option value="EXPORTACAO">📦 {tr("Exportação", "Export")}</option>
             </select>
           </div>
 
@@ -201,7 +212,7 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
               gap: "6px",
             }}
           >
-            📥 Exportar Logs (CSV)
+            📥 {tr("Exportar Logs (CSV)", "Export Logs (CSV)")}
           </button>
         </div>
 
@@ -209,28 +220,28 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
         <div style={{ flex: 1, overflowY: "auto", padding: "16px 24px" }}>
           {loading ? (
             <div style={{ padding: "40px", textAlign: "center", color: "var(--muted)" }}>
-              Carregando registros de auditoria...
+              {tr("Carregando registros de auditoria...", "Loading audit records...")}
             </div>
           ) : filteredLogs.length === 0 ? (
             <div style={{ padding: "40px", textAlign: "center", color: "var(--muted)" }}>
-              <p style={{ fontSize: "14px", fontWeight: 600, margin: 0 }}>Nenhum log encontrado.</p>
-              <small style={{ color: "var(--subtle)" }}>Tente alterar os filtros de busca.</small>
+              <p style={{ fontSize: "14px", fontWeight: 600, margin: 0 }}>{tr("Nenhum log encontrado.", "No logs found.")}</p>
+              <small style={{ color: "var(--subtle)" }}>{tr("Tente alterar os filtros de busca.", "Try changing the search filters.")}</small>
             </div>
           ) : (
             <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid var(--line)", textAlign: "left" }}>
-                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>Data / Hora</th>
-                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>Usuário</th>
-                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>Categoria</th>
-                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>Talhão</th>
-                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>Detalhes da Atividade</th>
+                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>{tr("Data / Hora", "Date / Time")}</th>
+                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>{tr("Usuário", "User")}</th>
+                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>{tr("Categoria", "Category")}</th>
+                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>{tr("Talhão", "Plot")}</th>
+                  <th style={{ padding: "8px 10px", color: "var(--muted)", fontWeight: 700 }}>{tr("Detalhes da Atividade", "Activity Details")}</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredLogs.map((log) => {
                   const badgeStyle = getCategoryBadgeStyle(log.category);
-                  const dateStr = new Date(log.timestamp).toLocaleString("pt-BR", {
+                  const dateStr = new Date(log.timestamp).toLocaleString(locale === "en" ? "en-GB" : "pt-BR", {
                     day: "2-digit",
                     month: "2-digit",
                     year: "numeric",
@@ -267,7 +278,7 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
                             ...badgeStyle,
                           }}
                         >
-                          {log.category}
+                          {categoryLabels[log.category] || log.category}
                         </span>
                       </td>
                       <td style={{ padding: "10px", whiteSpace: "nowrap" }}>
@@ -309,7 +320,7 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
             color: "var(--muted)",
           }}
         >
-          <span>Exibindo {filteredLogs.length} de {logs.length} registros</span>
+          <span>{tr("Exibindo", "Showing")} {filteredLogs.length} {tr("de", "of")} {logs.length} {tr("registros", "records")}</span>
           <button
             onClick={onClose}
             style={{
@@ -322,7 +333,7 @@ export function AuditLogModal({ isOpen, onClose }: AuditLogModalProps) {
               cursor: "pointer",
             }}
           >
-            Fechar
+            {tr("Fechar", "Close")}
           </button>
         </div>
       </div>

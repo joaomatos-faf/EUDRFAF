@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
+import { useTranslation } from "../hooks/useTranslation";
 import { ServerStorageExplorer } from "./ServerStorageExplorer";
 import { ThemeToggle } from "./ThemeToggle";
 import { useTheme } from "@/app/hooks/useTheme";
@@ -47,6 +48,7 @@ export function ClientPortalModal({
   userName = "",
   onLogout,
 }: ClientPortalModalProps) {
+  const { tr } = useTranslation();
   const [currentPortalTab, setCurrentPortalTab] = useState<"contracts" | "server-files">("contracts");
   const [plots, setPlots] = useState<PublishedPlotRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -79,7 +81,7 @@ export function ClientPortalModal({
     } catch {
       setFeedback({
         type: "error",
-        text: "Unable to load portal records from Cloudflare R2.",
+        text: tr("Não foi possível carregar os registros do portal no Cloudflare R2.", "Unable to load portal records from Cloudflare R2."),
       });
     } finally {
       setLoading(false);
@@ -96,7 +98,7 @@ export function ClientPortalModal({
     if (!key) {
       setFeedback({
         type: "error",
-        text: "File is not available in Cloudflare R2 storage.",
+        text: tr("O arquivo não está disponível no armazenamento Cloudflare R2.", "File is not available in Cloudflare R2 storage."),
       });
       return;
     }
@@ -118,16 +120,16 @@ export function ClientPortalModal({
 
         setFeedback({
           type: "success",
-          text: `Download of ${filename} started successfully via Cloudflare R2!`,
+          text: tr(`Download de ${filename} iniciado com sucesso via Cloudflare R2!`, `Download of ${filename} started successfully via Cloudflare R2!`),
         });
       } else {
         throw new Error(
-          data.error || "Failed to retrieve secure download URL."
+          data.error || tr("Não foi possível obter o link seguro de download.", "Failed to retrieve secure download URL.")
         );
       }
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : "Failed to download file.";
+        err instanceof Error ? err.message : tr("Falha ao baixar o arquivo.", "Failed to download file.");
       setFeedback({ type: "error", text: msg });
     } finally {
       setDownloadingKey(null);
@@ -213,10 +215,10 @@ export function ClientPortalModal({
   const displayName =
     userName ||
     (loggedUserRole === "admin"
-      ? "Administrator"
+      ? tr("Administrador", "Administrator")
       : loggedUserRole === "client" && loggedClientName
       ? loggedClientName
-      : "FAF Operator");
+      : tr("Operador FAF", "FAF Operator"));
 
   if (currentPortalTab === "server-files") {
     return (
@@ -293,7 +295,7 @@ export function ClientPortalModal({
               letterSpacing: "-0.01em",
             }}
           >
-            Portal do Cliente
+            {tr("Portal do Cliente", "Client Portal")}
           </span>
         </a>
 
@@ -328,7 +330,7 @@ export function ClientPortalModal({
               transition: "all 0.15s ease",
             }}
           >
-            Início
+            {tr("Início", "Home")}
           </a>
           {onLogout && (
             <button
@@ -342,7 +344,7 @@ export function ClientPortalModal({
                 cursor: "pointer",
               }}
             >
-              Sair
+              {tr("Sair", "Sign Out")}
             </button>
           )}
         </div>
@@ -438,8 +440,8 @@ export function ClientPortalModal({
               }}
             >
               {loggedClientName
-                ? `EUDR Contract Dossiers • ${loggedClientName}`
-                : "EUDR Client Contract & GeoJSON Download Portal"}
+                ? `${tr("Dossiês de Contratos EUDR", "EUDR Contract Dossiers")} • ${loggedClientName}`
+                : tr("Portal de Contratos e Download GeoJSON EUDR", "EUDR Client Contract & GeoJSON Download Portal")}
             </h2>
             <p
               style={{
@@ -450,9 +452,10 @@ export function ClientPortalModal({
                 maxWidth: "760px",
               }}
             >
-              Download polygon coordinates and EUDR compliance files validated
-              against MapBiomas and Brazilian environmental databases for import
-              customs clearance in the European Union.
+              {tr(
+                "Baixe as coordenadas dos polígonos e os arquivos de conformidade EUDR validados com o MapBiomas e as bases ambientais brasileiras para o desembaraço aduaneiro na União Europeia.",
+                "Download polygon coordinates and EUDR compliance files validated against MapBiomas and Brazilian environmental databases for import customs clearance in the European Union."
+              )}
             </p>
           </div>
         </div>
@@ -484,7 +487,7 @@ export function ClientPortalModal({
                 letterSpacing: "0.08em",
               }}
             >
-              Verified Contracts
+              {tr("Contratos Verificados", "Verified Contracts")}
             </div>
             <div
               style={{
@@ -512,7 +515,7 @@ export function ClientPortalModal({
                 marginTop: "4px",
               }}
             >
-              Ready for EUDR GeoJSON downloads
+              {tr("Prontos para download GeoJSON EUDR", "Ready for EUDR GeoJSON downloads")}
             </div>
           </div>
 
@@ -534,7 +537,7 @@ export function ClientPortalModal({
                 letterSpacing: "0.08em",
               }}
             >
-              EUDR 2026 Compliance Status
+              {tr("Status de Conformidade EUDR 2026", "EUDR 2026 Compliance Status")}
             </div>
             <div
               style={{
@@ -556,7 +559,7 @@ export function ClientPortalModal({
                   boxShadow: "0 0 0 3px rgba(16,185,129,0.2)",
                 }}
               ></span>
-              Compliant & Verified
+              {tr("Conforme & Verificado", "Compliant & Verified")}
             </div>
             <div
               style={{
@@ -600,7 +603,7 @@ export function ClientPortalModal({
             </span>
             <input
               type="text"
-              placeholder="Search by contract number (e.g. 2026-C001)..."
+              placeholder={tr("Buscar pelo número do contrato (ex.: 2026-C001)...", "Search by contract number (e.g. 2026-C001)...")}
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               style={{
@@ -634,8 +637,8 @@ export function ClientPortalModal({
             >
               <option value="TODOS">
                 {loggedUserRole === "client"
-                  ? `🌐 My Contracts (${availableContracts.length})`
-                  : `🌐 All Contracts (${availableContracts.length})`}
+                  ? `🌐 ${tr("Meus Contratos", "My Contracts")} (${availableContracts.length})`
+                  : `🌐 ${tr("Todos os Contratos", "All Contracts")} (${availableContracts.length})`}
               </option>
               {availableContracts.map((c) => (
                 <option key={c} value={c}>
@@ -673,10 +676,10 @@ export function ClientPortalModal({
                   color: "var(--forest-950, #102c24)",
                 }}
               >
-                Loading contracts and GeoJSON files from Cloudflare R2...
+                {tr("Carregando contratos e arquivos GeoJSON do Cloudflare R2...", "Loading contracts and GeoJSON files from Cloudflare R2...")}
               </p>
               <p style={{ margin: "4px 0 0", fontSize: "13px" }}>
-                Please wait while we verify your data.
+                {tr("Aguarde enquanto verificamos seus dados.", "Please wait while we verify your data.")}
               </p>
             </div>
           ) : filteredContracts.length === 0 ? (
@@ -696,7 +699,7 @@ export function ClientPortalModal({
                   fontWeight: 700,
                 }}
               >
-                No published contracts found
+                {tr("Nenhum contrato publicado encontrado", "No published contracts found")}
               </h4>
               <p
                 style={{
@@ -705,7 +708,7 @@ export function ClientPortalModal({
                   color: "var(--muted, #66736d)",
                 }}
               >
-                No contract records match your search criteria.
+                {tr("Nenhum contrato corresponde aos critérios de busca.", "No contract records match your search criteria.")}
               </p>
               {(contractFilter !== "TODOS" || searchQuery.trim()) && (
                 <button
@@ -724,7 +727,7 @@ export function ClientPortalModal({
                     cursor: "pointer",
                   }}
                 >
-                  Clear Filters & Show All
+                  {tr("Limpar Filtros e Mostrar Todos", "Clear Filters & Show All")}
                 </button>
               )}
             </div>
@@ -755,7 +758,7 @@ export function ClientPortalModal({
                         letterSpacing: "0.05em",
                       }}
                     >
-                      Contract Number
+                      {tr("Número do Contrato", "Contract Number")}
                     </th>
                     <th
                       style={{
@@ -767,7 +770,7 @@ export function ClientPortalModal({
                         letterSpacing: "0.05em",
                       }}
                     >
-                      Client / Importer
+                      {tr("Cliente / Importador", "Client / Importer")}
                     </th>
                     <th
                       style={{
@@ -779,7 +782,7 @@ export function ClientPortalModal({
                         letterSpacing: "0.05em",
                       }}
                     >
-                      Total Verified Area
+                      {tr("Área Total Verificada", "Total Verified Area")}
                     </th>
                     <th
                       style={{
@@ -791,7 +794,7 @@ export function ClientPortalModal({
                         letterSpacing: "0.05em",
                       }}
                     >
-                      EUDR Status
+                      {tr("Status EUDR", "EUDR Status")}
                     </th>
                     <th
                       style={{
@@ -804,7 +807,7 @@ export function ClientPortalModal({
                         textAlign: "right",
                       }}
                     >
-                      EUDR GeoJSON Package (R2)
+                      {tr("Pacote GeoJSON EUDR (R2)", "EUDR GeoJSON Package (R2)")}
                     </th>
                   </tr>
                 </thead>
@@ -883,8 +886,8 @@ export function ClientPortalModal({
                               }}
                             >
                               {contract.producer
-                                ? `Producer: ${contract.producer}`
-                                : "Cloudflare R2 Synchronized"}
+                                ? `${tr("Produtor", "Producer")}: ${contract.producer}`
+                                : tr("Sincronizado com o Cloudflare R2", "Cloudflare R2 Synchronized")}
                             </div>
                           </div>
                         </div>
@@ -921,7 +924,7 @@ export function ClientPortalModal({
                             gap: "6px",
                           }}
                         >
-                          <span>✓</span> Compliant & Verified
+                          <span>✓</span> {tr("Conforme & Verificado", "Compliant & Verified")}
                         </span>
                       </td>
 
@@ -964,8 +967,8 @@ export function ClientPortalModal({
                           }}
                         >
                           {downloadingKey === contract.geojsonKey
-                            ? "⏳ Downloading..."
-                            : "🌐 Download Contract GeoJSON (.geojson)"}
+                            ? tr("⏳ Baixando...", "⏳ Downloading...")
+                            : tr("🌐 Baixar GeoJSON do Contrato (.geojson)", "🌐 Download Contract GeoJSON (.geojson)")}
                         </button>
                       </td>
                     </tr>
@@ -1002,11 +1005,10 @@ export function ClientPortalModal({
           >
             <span style={{ color: "#10b981", fontSize: "16px" }}>⚡</span>
             <span>
-              Cloudflare R2 Global Storage Infrastructure • Signed private links
-              with SHA-256 integrity.
+              {tr("Infraestrutura Global Cloudflare R2 • Links privados assinados com integridade SHA-256.", "Cloudflare R2 Global Storage Infrastructure • Signed private links with SHA-256 integrity.")}
             </span>
           </div>
-          <div>© 2026 FAF Coffees. All rights reserved.</div>
+          <div>© 2026 FAF Coffees. {tr("Todos os direitos reservados.", "All rights reserved.")}</div>
         </div>
       </main>
     </div>

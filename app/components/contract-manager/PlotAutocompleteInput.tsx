@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import type { PlotMasterRecord } from "@/app/lib/plotMasterData";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface PlotAutocompleteInputProps {
   value: string;
@@ -18,6 +19,7 @@ export function PlotAutocompleteInput({
   plotMasterList,
   placeholder,
 }: PlotAutocompleteInputProps) {
+  const { tr } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -179,7 +181,7 @@ export function PlotAutocompleteInput({
             zIndex: 1000,
           }}
         >
-          Nenhum talhão encontrado para "{query}"
+          {tr("Nenhum talhão encontrado para", "No plot found for")} "{query}"
         </div>
       )}
     </div>

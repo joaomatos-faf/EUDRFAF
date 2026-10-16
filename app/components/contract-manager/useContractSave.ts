@@ -1,26 +1,30 @@
 import { useState } from "react";
 import type { DraftLotItem } from "./types";
+import { useTranslation } from "@/app/hooks/useTranslation";
 
 /**
  * Hook para gerenciar a lógica de salvamento do contrato
  */
 export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
+  const { tr } = useTranslation();
   const [isSaving, setIsSaving] = useState(false);
   const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
 
   const validateContract = (contractCode: string, clientName: string): string | null => {
     if (!contractCode.trim() || !clientName.trim()) {
-      return "⚠️ Preencha o código do contrato e o nome do cliente.";
+      return tr("⚠️ Preencha o código do contrato e o nome do cliente.", "⚠️ Fill in the contract code and the client name.");
     }
 
     for (let i = 0; i < lots.length; i++) {
       const lot = lots[i];
       if (!lot.plots || lot.plots.length === 0) {
-        return `⚠️ Adicione ao menos 1 talhão ao ${lot.lotNumber || `Lote ${i + 1}`}.`;
+        const lotLabel = lot.lotNumber || `${tr("Lote", "Lot")} ${i + 1}`;
+        return tr(`⚠️ Adicione ao menos 1 talhão ao ${lotLabel}.`, `⚠️ Add at least 1 plot to ${lotLabel}.`);
       }
       for (let j = 0; j < lot.plots.length; j++) {
         if (!lot.plots[j].plotId.trim()) {
-          return `⚠️ Preencha o Código do Talhão ${j + 1} no ${lot.lotNumber || `Lote ${i + 1}`}.`;
+          const lotLabel = lot.lotNumber || `${tr("Lote", "Lot")} ${i + 1}`;
+          return tr(`⚠️ Preencha o Código do Talhão ${j + 1} no ${lotLabel}.`, `⚠️ Fill in the Plot Code ${j + 1} in ${lotLabel}.`);
         }
       }
     }
@@ -52,10 +56,12 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
         : false;
 
     if (isContractCodeDuplicate) {
+      const code = contractCode.trim().toUpperCase();
       alert(
-        `⚠️ Já existe um contrato cadastrado com o código "${contractCode
-          .trim()
-          .toUpperCase()}".\n\nPor favor, informe um código diferente.`
+        tr(
+          `⚠️ Já existe um contrato cadastrado com o código "${code}".\n\nPor favor, informe um código diferente.`,
+          `⚠️ A contract with the code "${code}" already exists.\n\nPlease enter a different code.`
+        )
       );
       return false;
     }
@@ -98,17 +104,19 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
       const data = await res.json();
       if (data.success) {
         alert(
-          `✅ Contrato ${data.record.contractCode} ${isEditing ? "atualizado" : "criado"} com sucesso no Cloudflare R2!`
+          isEditing
+            ? tr(`✅ Contrato ${data.record.contractCode} atualizado com sucesso no Cloudflare R2!`, `✅ Contract ${data.record.contractCode} updated successfully in Cloudflare R2!`)
+            : tr(`✅ Contrato ${data.record.contractCode} criado com sucesso no Cloudflare R2!`, `✅ Contract ${data.record.contractCode} created successfully in Cloudflare R2!`)
         );
         onCancel();
         onCancel();
         onRefresh();
         return true;
       } else {
-        throw new Error(data.error || "Erro ao salvar contrato.");
+        throw new Error(data.error || tr("Erro ao salvar contrato.", "Error saving the contract."));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Erro ao processar contrato.";
+      const msg = err instanceof Error ? err.message : tr("Erro ao processar contrato.", "Error processing the contract.");
       alert(`⚠️ ${msg}`);
       return false;
     } finally {
@@ -117,7 +125,7 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
   };
 
   const deleteContract = async (id: string, onRefresh: () => void) => {
-    if (!confirm("Tem certeza que deseja excluir este contrato? Esta ação não pode ser desfeita.")) {
+    if (!confirm(tr("Tem certeza que deseja excluir este contrato? Esta ação não pode ser desfeita.", "Are you sure you want to delete this contract? This action cannot be undone."))) {
       return;
     }
 
@@ -128,13 +136,13 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
 
       const data = await res.json();
       if (data.success) {
-        alert("✅ Contrato excluído com sucesso!");
+        alert(tr("✅ Contrato excluído com sucesso!", "✅ Contract deleted successfully!"));
         onRefresh();
       } else {
-        throw new Error(data.error || "Erro ao excluir contrato.");
+        throw new Error(data.error || tr("Erro ao excluir contrato.", "Error deleting the contract."));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Erro ao excluir contrato.";
+      const msg = err instanceof Error ? err.message : tr("Erro ao excluir contrato.", "Error deleting the contract.");
       alert(`⚠️ ${msg}`);
     }
   };
@@ -153,10 +161,10 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
         a.click();
         document.body.removeChild(a);
       } else {
-        throw new Error(data.error || "Não foi possível obter a URL do R2.");
+        throw new Error(data.error || tr("Não foi possível obter a URL do R2.", "Could not get the R2 URL."));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Erro ao baixar.";
+      const msg = err instanceof Error ? err.message : tr("Erro ao baixar.", "Download error.");
       alert(`⚠️ ${msg}`);
     } finally {
       setDownloadingKey(null);

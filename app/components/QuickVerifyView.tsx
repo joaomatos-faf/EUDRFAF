@@ -30,7 +30,7 @@ const MapPreviewComponent = dynamic<any>(() => import("../MapPreviewComponent"),
         border: "1px solid var(--line)",
       }}
     >
-      Carregando mapa interativo...
+      🗺️ …
     </div>
   ),
 });
@@ -54,7 +54,8 @@ export function QuickVerifyView({
   onOpenContracts,
   onOpenLanding,
 }: QuickVerifyViewProps) {
-  const { locale, t } = useTranslation();
+  const { locale, tr } = useTranslation();
+  const numberLocale = locale === "en" ? "en-US" : "pt-BR";
   const [geometry, setGeometry] = useState<GeometryData | null>(null);
   const [fileName, setFileName] = useState("");
   const [isDragging, setIsDragging] = useState(false);
@@ -124,7 +125,7 @@ export function QuickVerifyView({
 
       if (!mapRes.ok) {
         const errJson = await mapRes.json().catch(() => ({}));
-        throw new Error(errJson.error || "Erro ao consultar bases de desmatamento.");
+        throw new Error(errJson.error || tr("Erro ao consultar bases de desmatamento.", "Error querying deforestation databases."));
       }
 
       const data = await mapRes.json();
@@ -134,12 +135,12 @@ export function QuickVerifyView({
       const hasChanges = hasCoverageChange || ndviDrop;
 
       const coverageMessage = hasCoverageChange
-        ? "Alerta: Identificada supressão florestal pós-2020 ou alteração de cobertura."
-        : "Cobertura MapBiomas/GFW sem indício de desmate após 31/12/2020.";
+        ? tr("Alerta: Identificada supressão florestal pós-2020 ou alteração de cobertura.", "Alert: post-2020 forest clearing or land cover change identified.")
+        : tr("Cobertura MapBiomas/GFW sem indício de desmate após 31/12/2020.", "MapBiomas/GFW cover shows no sign of deforestation after 31/12/2020.");
       const ndviMessage = ndviDrop
         ? ` NDVI Sentinel-2: ${sentinelData.reason}`
         : sentinelData?.configured
-          ? ` NDVI 2020 ${sentinelData.ndvi2020 ?? "—"} → recente ${sentinelData.ndviRecent ?? "—"}.`
+          ? ` NDVI 2020 ${sentinelData.ndvi2020 ?? "—"} → ${tr("recente", "recent")} ${sentinelData.ndviRecent ?? "—"}.`
           : "";
 
       setCheckResult({
@@ -148,7 +149,7 @@ export function QuickVerifyView({
         checkedAt: data.checkedAt || new Date().toISOString(),
         message: hasChanges
           ? `${coverageMessage}${ndviMessage}`
-          : `100% Conforme EUDR: Nenhum indício de desmatamento detectado após 31/12/2020.${ndviMessage}`,
+          : `${tr("100% Conforme EUDR: Nenhum indício de desmatamento detectado após 31/12/2020.", "100% EUDR Compliant: No sign of deforestation detected after 31/12/2020.")}${ndviMessage}`,
         verificationUrl: data.verificationUrl || "",
         mapbiomasUrl: data.mapbiomasUrl,
         mapbiomasAlertaUrl: data.mapbiomasAlertaUrl,
@@ -172,19 +173,19 @@ export function QuickVerifyView({
         changes: data.changes || [],
       });
     } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Falha na verificação de satélite.");
+      setErrorMessage(err instanceof Error ? err.message : tr("Falha na verificação de satélite.", "Satellite verification failed."));
       setCheckResult({
         status: "error",
         areaHa: calculateAreaHectares(geoData),
         checkedAt: new Date().toISOString(),
-        message: "Não foi possível concluir a verificação remota com os servidores de satélite.",
+        message: tr("Não foi possível concluir a verificação remota com os servidores de satélite.", "The remote verification with the satellite servers could not be completed."),
         verificationUrl: "",
         changes: [],
       });
     } finally {
       setIsLoadingCheck(false);
     }
-  }, [userName]);
+  }, [userName, tr]);
 
   // Processa arquivo importado
   const handleFileProcess = useCallback(async (file: File) => {
@@ -198,9 +199,9 @@ export function QuickVerifyView({
     } catch (err) {
       setGeometry(null);
       setFileName("");
-      setErrorMessage(err instanceof Error ? err.message : "Não foi possível processar o arquivo.");
+      setErrorMessage(err instanceof Error ? err.message : tr("Não foi possível processar o arquivo.", "The file could not be processed."));
     }
-  }, [runDeforestationCheck]);
+  }, [runDeforestationCheck, tr]);
 
   const onFileInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -243,7 +244,7 @@ export function QuickVerifyView({
     const geoJson = buildEudrGeoJson(geometry, "VERIFICADO-EUDR", area);
     const blob = new Blob([JSON.stringify(geoJson, null, 2)], { type: "application/geo+json" });
     downloadBlob(`${baseName}-eudr.geojson`, blob);
-    setDownloadFeedback("GeoJSON baixado com sucesso!");
+    setDownloadFeedback(tr("GeoJSON baixado com sucesso!", "GeoJSON downloaded successfully!"));
     setTimeout(() => setDownloadFeedback(null), 2500);
   };
 
@@ -289,7 +290,7 @@ export function QuickVerifyView({
 
     const blob = new Blob([kmlContent], { type: "application/vnd.google-earth.kml+xml" });
     downloadBlob(`${baseName}-eudr.kml`, blob);
-    setDownloadFeedback("KML baixado com sucesso!");
+    setDownloadFeedback(tr("KML baixado com sucesso!", "KML downloaded successfully!"));
     setTimeout(() => setDownloadFeedback(null), 2500);
   };
 
@@ -311,159 +312,159 @@ export function QuickVerifyView({
       name: "Global Forest Watch (GFW)",
       icon: "🌲",
       category: "direct" as const,
-      badgeText: "Zoom Automático no Talhão",
+      badgeText: tr("Zoom Automático no Talhão", "Automatic Zoom to Plot"),
       badgeColor: "#10b981",
       mainUrl:
         checkResult?.gfwUrl ||
         `https://www.globalforestwatch.org/map/?map=center,lat:${centroidLat},lng:${centroidLng},zoom:15`,
-      mainLabel: "Abrir no GFW com Zoom Exato ↗",
-      desc: "Monitoramento global de cobertura florestal com coordenadas e contorno de satélite aplicados",
+      mainLabel: tr("Abrir no GFW com Zoom Exato ↗", "Open in GFW with Exact Zoom ↗"),
+      desc: tr("Monitoramento global de cobertura florestal com coordenadas e contorno de satélite aplicados", "Global forest cover monitoring with coordinates and satellite outline applied"),
       allowDirectDownload: true,
       requiresUploadNote: "",
       apiName: "GFW Data API",
-      apiStatus: "Chave Gratuita Imediata",
-      apiHowTo: "Crie uma conta gratuita em globalforestwatch.org/my-gfw e gere sua API Key no menu Developer API.",
+      apiStatus: tr("Chave Gratuita Imediata", "Instant Free Key"),
+      apiHowTo: tr("Crie uma conta gratuita em globalforestwatch.org/my-gfw e gere sua API Key no menu Developer API.", "Create a free account at globalforestwatch.org/my-gfw and generate your API key in the Developer API menu."),
     },
     {
       id: "sentinel",
       name: "Sentinel Hub EO Browser",
       icon: "🛰️",
       category: "direct" as const,
-      badgeText: "Zoom Automático + Marco 2020",
+      badgeText: tr("Zoom Automático + Marco 2020", "Automatic Zoom + 2020 Baseline"),
       badgeColor: "#10b981",
       mainUrl:
         checkResult?.sentinelUrl ||
         `https://apps.sentinel-hub.com/eo-browser/?zoom=15&lat=${centroidLat}&lng=${centroidLng}&themeId=DEFAULT-THEME`,
-      mainLabel: "Abrir no Sentinel Hub com Zoom Exato ↗",
-      desc: "Imagens de satélite Sentinel-2/Landsat no talhão com comparação histórica antes e após 31/12/2020",
+      mainLabel: tr("Abrir no Sentinel Hub com Zoom Exato ↗", "Open in Sentinel Hub with Exact Zoom ↗"),
+      desc: tr("Imagens de satélite Sentinel-2/Landsat no talhão com comparação histórica antes e após 31/12/2020", "Sentinel-2/Landsat imagery of the plot with historical comparison before and after 31/12/2020"),
       allowDirectDownload: true,
       requiresUploadNote: "",
       apiName: "Copernicus Data Space",
-      apiStatus: "Acesso Aberto & APIs REST",
-      apiHowTo: "Conta em dataspace.copernicus.eu → shapps.dataspace.copernicus.eu/dashboard → OAuth clients (Client credentials). Grave SH_CLIENT_ID e SH_CLIENT_SECRET com wrangler secret put.",
+      apiStatus: tr("Acesso Aberto & APIs REST", "Open Access & REST APIs"),
+      apiHowTo: tr("Conta em dataspace.copernicus.eu → shapps.dataspace.copernicus.eu/dashboard → OAuth clients (Client credentials). Grave SH_CLIENT_ID e SH_CLIENT_SECRET com wrangler secret put.", "Account at dataspace.copernicus.eu → shapps.dataspace.copernicus.eu/dashboard → OAuth clients (Client credentials). Store SH_CLIENT_ID and SH_CLIENT_SECRET with wrangler secret put."),
     },
     {
       id: "google_sat",
-      name: "Google Maps Satélite HD",
+      name: tr("Google Maps Satélite HD", "Google Maps HD Satellite"),
       icon: "🗺️",
       category: "direct" as const,
-      badgeText: "Zoom Automático Satélite",
+      badgeText: tr("Zoom Automático Satélite", "Automatic Satellite Zoom"),
       badgeColor: "#10b981",
       mainUrl:
         checkResult?.googleMapsUrl ||
         `https://www.google.com/maps/@${centroidLat},${centroidLng},16z/data=!3m1!1e3`,
-      mainLabel: "Abrir no Google Satélite com Zoom Exato ↗",
-      desc: "Visualização em alta resolução de satélite centralizada no centróide exato do talhão",
+      mainLabel: tr("Abrir no Google Satélite com Zoom Exato ↗", "Open in Google Satellite with Exact Zoom ↗"),
+      desc: tr("Visualização em alta resolução de satélite centralizada no centróide exato do talhão", "High-resolution satellite view centered on the plot's exact centroid"),
       allowDirectDownload: false,
       requiresUploadNote: "",
       apiName: "Google Maps Platform",
-      apiStatus: "Disponível",
-      apiHowTo: "Ative a API Maps JavaScript ou Static Maps no console Google Cloud (console.cloud.google.com).",
+      apiStatus: tr("Disponível", "Available"),
+      apiHowTo: tr("Ative a API Maps JavaScript ou Static Maps no console Google Cloud (console.cloud.google.com).", "Enable the Maps JavaScript or Static Maps API in the Google Cloud console (console.cloud.google.com)."),
     },
 
     // 2. Portais Governamentais / Requerem Importação do Arquivo ou Token
     {
       id: "mapbiomas",
-      name: "MapBiomas Cobertura",
+      name: tr("MapBiomas Cobertura", "MapBiomas Coverage"),
       icon: "🇧🇷",
       category: "portal" as const,
-      badgeText: checkResult?.mapbiomasUrl?.includes("territoryId") ? "Polígono Vinculado via API" : "Requer Importar ou Token API",
+      badgeText: checkResult?.mapbiomasUrl?.includes("territoryId") ? tr("Polígono Vinculado via API", "Polygon Linked via API") : tr("Requer Importar ou Token API", "Requires Import or API Token"),
       badgeColor: checkResult?.mapbiomasUrl?.includes("territoryId") ? "#10b981" : "#f59e0b",
       mainUrl:
         checkResult?.mapbiomasUrl ||
         checkResult?.verificationUrl ||
         `https://plataforma.brasil.mapbiomas.org/?theme=coverage_lclu`,
-      mainLabel: "Abrir Portal MapBiomas ↗",
-      desc: "Série temporal oficial 1985–2024 de uso e cobertura do solo do Brasil",
-      requiresUploadNote: "O portal web abre na visão do Brasil. Baixe o GeoJSON ou KML abaixo e clique em 'Importar Território' no MapBiomas (ou configure MAPBIOMAS_TOKEN na API para abrir com zoom direto).",
+      mainLabel: tr("Abrir Portal MapBiomas ↗", "Open MapBiomas Portal ↗"),
+      desc: tr("Série temporal oficial 1985–2024 de uso e cobertura do solo do Brasil", "Official 1985–2024 land use and cover time series for Brazil"),
+      requiresUploadNote: tr("O portal web abre na visão do Brasil. Baixe o GeoJSON ou KML abaixo e clique em 'Importar Território' no MapBiomas (ou configure MAPBIOMAS_TOKEN na API para abrir com zoom direto).", "The web portal opens on the Brazil view. Download the GeoJSON or KML below and click 'Import Territory' in MapBiomas (or set MAPBIOMAS_TOKEN in the API to open with direct zoom)."),
       allowDirectDownload: true,
       apiName: "MapBiomas API",
-      apiStatus: "Token Institucional Gratuito",
-      apiHowTo: "Solicite o token da API de Estatísticas/Upload de Territórios pelo e-mail contato@mapbiomas.org e configure a variável MAPBIOMAS_TOKEN nas configurações do sistema.",
+      apiStatus: tr("Token Institucional Gratuito", "Free Institutional Token"),
+      apiHowTo: tr("Solicite o token da API de Estatísticas/Upload de Territórios pelo e-mail contato@mapbiomas.org e configure a variável MAPBIOMAS_TOKEN nas configurações do sistema.", "Request the Statistics/Territory Upload API token by e-mail at contato@mapbiomas.org and set the MAPBIOMAS_TOKEN variable in the system settings."),
     },
     {
       id: "eufo",
       name: "EU Forest Observatory (EUFO)",
       icon: "🇪🇺",
       category: "portal" as const,
-      badgeText: "Importar AOI no Portal",
+      badgeText: tr("Importar AOI no Portal", "Import AOI in Portal"),
       badgeColor: "#0284c7",
       mainUrl: "https://forest-observatory.ec.europa.eu/forest/rmap",
-      mainLabel: "Abrir Mapa EUFO (GFC 2020) ↗",
-      desc: "Base oficial da Comissão Europeia para auditoria do marco temporal EUDR (31/12/2020)",
-      requiresUploadNote: "O portal da Comissão Europeia não aceita zoom por URL. Baixe o GeoJSON ou KML abaixo e utilize a ferramenta 'Upload AOI' no mapa do portal.",
+      mainLabel: tr("Abrir Mapa EUFO (GFC 2020) ↗", "Open EUFO Map (GFC 2020) ↗"),
+      desc: tr("Base oficial da Comissão Europeia para auditoria do marco temporal EUDR (31/12/2020)", "Official European Commission dataset for auditing the EUDR cutoff date (31/12/2020)"),
+      requiresUploadNote: tr("O portal da Comissão Europeia não aceita zoom por URL. Baixe o GeoJSON ou KML abaixo e utilize a ferramenta 'Upload AOI' no mapa do portal.", "The European Commission portal does not support zoom by URL. Download the GeoJSON or KML below and use the 'Upload AOI' tool on the portal map."),
       allowDirectDownload: true,
       apiName: "JRC WMS & Earth Engine",
-      apiStatus: "100% Público e Gratuito",
-      apiHowTo: "Consuma as camadas raster WMS via https://ies-ows.jrc.ec.europa.eu/iforce/gfc2020/wms.py? ou Google Earth Engine (JRC/GFC2020/V1).",
+      apiStatus: tr("100% Público e Gratuito", "100% Public and Free"),
+      apiHowTo: tr("Consuma as camadas raster WMS via https://ies-ows.jrc.ec.europa.eu/iforce/gfc2020/wms.py? ou Google Earth Engine (JRC/GFC2020/V1).", "Consume the WMS raster layers via https://ies-ows.jrc.ec.europa.eu/iforce/gfc2020/wms.py? or Google Earth Engine (JRC/GFC2020/V1)."),
     },
     {
       id: "terrabrasilis",
       name: "TerraBrasilis / INPE",
       icon: "🛰️",
       category: "portal" as const,
-      badgeText: "Importar Camada no Portal",
+      badgeText: tr("Importar Camada no Portal", "Import Layer in Portal"),
       badgeColor: "#0284c7",
       mainUrl: "https://terrabrasilis.dpi.inpe.br/app/map/deforestation",
-      mainLabel: "Abrir TerraBrasilis (DETER/PRODES) ↗",
-      desc: "Alertas DETER e taxas de desmatamento PRODES do Instituto Nacional de Pesquisas Espaciais (INPE)",
-      requiresUploadNote: "O visualizador do INPE não aceita coordenadas na barra de endereço. Baixe o GeoJSON ou KML abaixo e importe na aba de camadas do portal.",
+      mainLabel: tr("Abrir TerraBrasilis (DETER/PRODES) ↗", "Open TerraBrasilis (DETER/PRODES) ↗"),
+      desc: tr("Alertas DETER e taxas de desmatamento PRODES do Instituto Nacional de Pesquisas Espaciais (INPE)", "DETER alerts and PRODES deforestation rates from Brazil's National Institute for Space Research (INPE)"),
+      requiresUploadNote: tr("O visualizador do INPE não aceita coordenadas na barra de endereço. Baixe o GeoJSON ou KML abaixo e importe na aba de camadas do portal.", "The INPE viewer does not accept coordinates in the address bar. Download the GeoJSON or KML below and import it in the portal's layers tab."),
       allowDirectDownload: true,
       apiName: "GeoServer OGC WMS/WFS",
-      apiStatus: "API Pública e Gratuita",
-      apiHowTo: "Conecte camadas WMS diretamente via https://terrabrasilis.dpi.inpe.br/geoserver/ows ou consuma a REST API em terrabrasilis.dpi.inpe.br/api/v1/.",
+      apiStatus: tr("API Pública e Gratuita", "Public and Free API"),
+      apiHowTo: tr("Conecte camadas WMS diretamente via https://terrabrasilis.dpi.inpe.br/geoserver/ows ou consuma a REST API em terrabrasilis.dpi.inpe.br/api/v1/.", "Connect WMS layers directly via https://terrabrasilis.dpi.inpe.br/geoserver/ows or use the REST API at terrabrasilis.dpi.inpe.br/api/v1/."),
     },
     {
       id: "sicar",
-      name: "SICAR - Cadastro Rural",
+      name: tr("SICAR - Cadastro Rural", "SICAR - Rural Registry"),
       icon: "📋",
       category: "portal" as const,
-      badgeText: "Consulta Pública CAR",
+      badgeText: tr("Consulta Pública CAR", "Public CAR Lookup"),
       badgeColor: "#64748b",
       mainUrl: "https://consulta.car.gov.br/",
-      mainLabel: "Abrir Mapa de Imóveis do CAR ↗",
+      mainLabel: tr("Abrir Mapa de Imóveis do CAR ↗", "Open CAR Property Map ↗"),
       secondaryUrl: "https://consultapublica.car.gov.br/publico/imoveis/index",
-      secondaryLabel: "Consulta Textual por Município ↗",
-      desc: "Base pública dos limites de imóveis rurais e reservas ambientais do Brasil",
-      requiresUploadNote: "Use as coordenadas copiadas ou o código do CAR para pesquisar e localizar a propriedade no mapa oficial do Governo Federal.",
+      secondaryLabel: tr("Consulta Textual por Município ↗", "Text Search by Municipality ↗"),
+      desc: tr("Base pública dos limites de imóveis rurais e reservas ambientais do Brasil", "Public dataset of rural property boundaries and environmental reserves in Brazil"),
+      requiresUploadNote: tr("Use as coordenadas copiadas ou o código do CAR para pesquisar e localizar a propriedade no mapa oficial do Governo Federal.", "Use the copied coordinates or the CAR code to search for and locate the property on the official Federal Government map."),
       allowDirectDownload: true,
       apiName: "API SICAR (ConectaGov/Serpro)",
-      apiStatus: "Credenciamento Federal",
-      apiHowTo: "Disponível no catálogo do Governo Federal (apigateway.conectagov.estaleiro.serpro.gov.br) para entes públicos e empresas autorizadas.",
+      apiStatus: tr("Credenciamento Federal", "Federal Accreditation"),
+      apiHowTo: tr("Disponível no catálogo do Governo Federal (apigateway.conectagov.estaleiro.serpro.gov.br) para entes públicos e empresas autorizadas.", "Available in the Federal Government catalog (apigateway.conectagov.estaleiro.serpro.gov.br) for public bodies and authorized companies."),
     },
     {
       id: "ibama",
-      name: "IBAMA Embargos",
+      name: tr("IBAMA Embargos", "IBAMA Embargoes"),
       icon: "⚖️",
       category: "portal" as const,
-      badgeText: "Painel Espacial IBAMA",
+      badgeText: tr("Painel Espacial IBAMA", "IBAMA Spatial Panel"),
       badgeColor: "#64748b",
       mainUrl: "https://pam.ibama.gov.br/",
-      mainLabel: "Abrir Painel Espacial IBAMA ↗",
+      mainLabel: tr("Abrir Painel Espacial IBAMA ↗", "Open IBAMA Spatial Panel ↗"),
       secondaryUrl: "https://servicos.ibama.gov.br/ctf/publico/areasembargadas/ConsultaPublicaAreasEmbargadas.php",
-      secondaryLabel: "Formulário de Certidões ↗",
-      desc: "Painel espacial de autuações e polígonos embargados pelo IBAMA",
-      requiresUploadNote: "Verifique se o centróide ou polígono intercepta áreas com embargo ambiental emitido pelo órgão fiscalizador.",
+      secondaryLabel: tr("Formulário de Certidões ↗", "Certificates Form ↗"),
+      desc: tr("Painel espacial de autuações e polígonos embargados pelo IBAMA", "Spatial panel of IBAMA infractions and embargoed polygons"),
+      requiresUploadNote: tr("Verifique se o centróide ou polígono intercepta áreas com embargo ambiental emitido pelo órgão fiscalizador.", "Check whether the centroid or polygon intersects areas under an environmental embargo issued by the enforcement agency."),
       allowDirectDownload: false,
-      apiName: "Dados Abertos / Shapefiles IBAMA",
-      apiStatus: "Download Público Aberto",
-      apiHowTo: "Download direto de shapefiles de embargos em dadosabertos.ibama.gov.br e pam.ibama.gov.br sem necessidade de chave.",
+      apiName: tr("Dados Abertos / Shapefiles IBAMA", "IBAMA Open Data / Shapefiles"),
+      apiStatus: tr("Download Público Aberto", "Open Public Download"),
+      apiHowTo: tr("Download direto de shapefiles de embargos em dadosabertos.ibama.gov.br e pam.ibama.gov.br sem necessidade de chave.", "Direct download of embargo shapefiles at dadosabertos.ibama.gov.br and pam.ibama.gov.br, no key required."),
     },
     {
       id: "mapbiomas_alerta",
       name: "MapBiomas Alerta",
       icon: "🚨",
       category: "portal" as const,
-      badgeText: "Laudos com Satélite Planet",
+      badgeText: tr("Laudos com Satélite Planet", "Planet Satellite Reports"),
       badgeColor: "#f59e0b",
       mainUrl: "https://alerta.mapbiomas.org/",
-      mainLabel: "Abrir Portal de Alertas ↗",
-      desc: "Laudos técnicos de desmatamento validados com imagens de alta resolução (3m) do satélite Planet",
-      requiresUploadNote: "Faça upload do arquivo do talhão na consulta espacial do MapBiomas Alerta para cruzar com o histórico de alertas validados.",
+      mainLabel: tr("Abrir Portal de Alertas ↗", "Open Alerts Portal ↗"),
+      desc: tr("Laudos técnicos de desmatamento validados com imagens de alta resolução (3m) do satélite Planet", "Technical deforestation reports validated with high-resolution (3 m) Planet satellite imagery"),
+      requiresUploadNote: tr("Faça upload do arquivo do talhão na consulta espacial do MapBiomas Alerta para cruzar com o histórico de alertas validados.", "Upload the plot file in the MapBiomas Alerta spatial search to cross-check it against the history of validated alerts."),
       allowDirectDownload: true,
       apiName: "API MapBiomas Alerta",
-      apiStatus: "Parceria Institucional",
-      apiHowTo: "Integração direta de laudos e alertas via API REST mediante termo de cooperação institucional.",
+      apiStatus: tr("Parceria Institucional", "Institutional Partnership"),
+      apiHowTo: tr("Integração direta de laudos e alertas via API REST mediante termo de cooperação institucional.", "Direct integration of reports and alerts via REST API under an institutional cooperation agreement."),
     },
   ];
 
@@ -512,7 +513,7 @@ export function QuickVerifyView({
                   border: "1px solid rgba(16, 185, 129, 0.3)",
                 }}
               >
-                Verificador KML
+                {tr("Verificador KML", "KML Verifier")}
               </span>
             </div>
           </a>
@@ -534,7 +535,7 @@ export function QuickVerifyView({
                 transition: "all 0.15s ease",
               }}
             >
-              Abrir Preparador Completo ➔
+              {tr("Abrir Preparador Completo ➔", "Open Full Preparer ➔")}
             </button>
           )}
 
@@ -569,7 +570,7 @@ export function QuickVerifyView({
               cursor: "pointer",
             }}
           >
-            🔑 Como Obter APIs
+            🔑 {tr("Como Obter APIs", "How to Get APIs")}
           </button>
 
           <LanguageToggle />
@@ -577,7 +578,7 @@ export function QuickVerifyView({
 
           <div style={{ display: "flex", alignItems: "center", gap: "8px", marginLeft: "6px" }}>
             <span style={{ fontSize: "12px", color: "var(--text-tertiary)" }}>
-              {userName || "Operador"} ({userRole === "admin" ? "Admin" : "Operador"})
+              {userName || tr("Operador", "Operator")} ({userRole === "admin" ? "Admin" : tr("Operador", "Operator")})
             </span>
             <button
               onClick={onLogout}
@@ -592,7 +593,7 @@ export function QuickVerifyView({
                 cursor: "pointer",
               }}
             >
-              Sair
+              {tr("Sair", "Sign Out")}
             </button>
           </div>
         </div>
@@ -603,11 +604,13 @@ export function QuickVerifyView({
         {/* Banner de Apresentação */}
         <section style={{ textAlign: "center", marginBottom: "32px" }}>
           <h1 style={{ fontSize: "28px", fontWeight: 800, margin: "0 0 8px 0", letterSpacing: "-0.02em" }}>
-            Verificação Instantânea de KML
+            {tr("Verificação Instantânea de KML", "Instant KML Verification")}
           </h1>
           <p style={{ fontSize: "14px", color: "var(--text-secondary)", maxWidth: "680px", margin: "0 auto" }}>
-            Arraste seu arquivo de coordenadas (KML ou GeoJSON). O sistema calcula a área, valida a consistência
-            topológica e audita a conformidade com o marco temporal EUDR (31/12/2020) sem necessidade de formulários.
+            {tr(
+              "Arraste seu arquivo de coordenadas (KML ou GeoJSON). O sistema calcula a área, valida a consistência topológica e audita a conformidade com o marco temporal EUDR (31/12/2020) sem necessidade de formulários.",
+              "Drag in your coordinates file (KML or GeoJSON). The system calculates the area, validates topological consistency and audits compliance with the EUDR cutoff date (31/12/2020) with no forms required.",
+            )}
           </p>
         </section>
 
@@ -658,10 +661,10 @@ export function QuickVerifyView({
               📥
             </div>
             <h2 style={{ fontSize: "20px", fontWeight: 700, margin: "0 0 8px 0" }}>
-              Solte o arquivo KML aqui para verificar
+              {tr("Solte o arquivo KML aqui para verificar", "Drop the KML file here to verify")}
             </h2>
             <p style={{ fontSize: "13.5px", color: "var(--text-secondary)", margin: "0 0 20px 0" }}>
-              Suporta arquivos <strong>.kml</strong>, <strong>.geojson</strong> ou <strong>.json</strong> (WGS84)
+              {tr("Suporta arquivos", "Supports")} <strong>.kml</strong>, <strong>.geojson</strong> {tr("ou", "or")} <strong>.json</strong> {tr("(WGS84)", "files (WGS84)")}
             </p>
             <div
               style={{
@@ -677,7 +680,7 @@ export function QuickVerifyView({
                 pointerEvents: "none",
               }}
             >
-              Selecionar arquivo do computador
+              {tr("Selecionar arquivo do computador", "Select a file from your computer")}
             </div>
 
             {errorMessage && (
@@ -731,11 +734,11 @@ export function QuickVerifyView({
                 <div>
                   <h3 style={{ fontSize: "17px", fontWeight: 700, margin: 0 }}>{fileName}</h3>
                   <p style={{ fontSize: "12.5px", color: "var(--text-secondary)", margin: "4px 0 0 0" }}>
-                    {geometry.polygons.length} polígono(s) • {totalVertices} vértices • Topologia:{" "}
+                    {geometry.polygons.length} {tr("polígono(s)", "polygon(s)")} • {totalVertices} {tr("vértices", "vertices")} • {tr("Topologia", "Topology")}:{" "}
                     {topology?.valid ? (
-                      <span style={{ color: "#10b981", fontWeight: 600 }}>Válida (Sem auto-interseção)</span>
+                      <span style={{ color: "#10b981", fontWeight: 600 }}>{tr("Válida (Sem auto-interseção)", "Valid (No self-intersection)")}</span>
                     ) : (
-                      <span style={{ color: "#ef4444", fontWeight: 600 }}>{topology?.errors?.[0] || "Erro topológico"}</span>
+                      <span style={{ color: "#ef4444", fontWeight: 600 }}>{topology?.errors?.[0] || tr("Erro topológico", "Topology error")}</span>
                     )}
                   </p>
                 </div>
@@ -755,7 +758,7 @@ export function QuickVerifyView({
                     cursor: "pointer",
                   }}
                 >
-                  Exportar GeoJSON
+                  {tr("Exportar GeoJSON", "Export GeoJSON")}
                 </button>
                 <button
                   onClick={handleReset}
@@ -770,7 +773,7 @@ export function QuickVerifyView({
                     cursor: "pointer",
                   }}
                 >
-                  Verificar Outro KML
+                  {tr("Verificar Outro KML", "Verify Another KML")}
                 </button>
               </div>
             </div>
@@ -791,11 +794,11 @@ export function QuickVerifyView({
                   padding: "18px 20px",
                 }}
               >
-                <span style={{ fontSize: "12px", color: "var(--text-tertiary)", fontWeight: 600 }}>ÁREA MEDIDA</span>
+                <span style={{ fontSize: "12px", color: "var(--text-tertiary)", fontWeight: 600 }}>{tr("ÁREA MEDIDA", "MEASURED AREA")}</span>
                 <div style={{ fontSize: "24px", fontWeight: 800, marginTop: "6px", color: "#10b981" }}>
-                  {area.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha
+                  {area.toLocaleString(numberLocale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ha
                 </div>
-                <span style={{ fontSize: "11px", color: "var(--text-tertiary)" }}>Cálculo geodésico WGS84</span>
+                <span style={{ fontSize: "11px", color: "var(--text-tertiary)" }}>{tr("Cálculo geodésico WGS84", "WGS84 geodesic calculation")}</span>
               </div>
 
               <div
@@ -808,7 +811,7 @@ export function QuickVerifyView({
               >
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
                   <span style={{ fontSize: "12px", color: "var(--text-tertiary)", fontWeight: 600 }}>
-                    COORDENADA CENTRÓIDE
+                    {tr("COORDENADA CENTRÓIDE", "CENTROID COORDINATE")}
                   </span>
                   {centerCoord && (
                     <button
@@ -822,14 +825,14 @@ export function QuickVerifyView({
                         cursor: "pointer",
                       }}
                     >
-                      {copiedCoords ? "Copiado!" : "Copiar"}
+                      {copiedCoords ? tr("Copiado!", "Copied!") : tr("Copiar", "Copy")}
                     </button>
                   )}
                 </div>
                 <div style={{ fontSize: "16px", fontWeight: 700, marginTop: "10px" }}>
                   {centerCoord ? `${centerCoord.lat.toFixed(6)}, ${centerCoord.lng.toFixed(6)}` : "—"}
                 </div>
-                <span style={{ fontSize: "11px", color: "var(--text-tertiary)" }}>Ponto focal para auditoria</span>
+                <span style={{ fontSize: "11px", color: "var(--text-tertiary)" }}>{tr("Ponto focal para auditoria", "Audit focal point")}</span>
               </div>
 
               <div
@@ -841,10 +844,10 @@ export function QuickVerifyView({
                 }}
               >
                 <span style={{ fontSize: "12px", color: "var(--text-tertiary)", fontWeight: 600 }}>
-                  MARCO TEMPORAL EUDR
+                  {tr("MARCO TEMPORAL EUDR", "EUDR CUTOFF DATE")}
                 </span>
                 <div style={{ fontSize: "20px", fontWeight: 700, marginTop: "8px" }}>31 / 12 / 2020</div>
-                <span style={{ fontSize: "11px", color: "var(--text-tertiary)" }}>Data de corte regulatório</span>
+                <span style={{ fontSize: "11px", color: "var(--text-tertiary)" }}>{tr("Data de corte regulatório", "Regulatory cutoff date")}</span>
               </div>
 
               <div
@@ -855,27 +858,27 @@ export function QuickVerifyView({
                   padding: "18px 20px",
                 }}
               >
-                <span style={{ fontSize: "12px", color: "var(--text-tertiary)", fontWeight: 600 }}>STATUS EUDR</span>
+                <span style={{ fontSize: "12px", color: "var(--text-tertiary)", fontWeight: 600 }}>{tr("STATUS EUDR", "EUDR STATUS")}</span>
                 <div style={{ marginTop: "8px" }}>
                   {isLoadingCheck ? (
                     <div style={{ display: "flex", alignItems: "center", gap: "8px", color: "#0284c7" }}>
                       <span className="spinner" style={{ width: "14px", height: "14px" }} />
-                      <span style={{ fontSize: "14px", fontWeight: 700 }}>Consultando satélites...</span>
+                      <span style={{ fontSize: "14px", fontWeight: 700 }}>{tr("Consultando satélites...", "Querying satellites...")}</span>
                     </div>
                   ) : checkResult?.status === "clear" ? (
                     <span style={{ color: "#10b981", fontSize: "15px", fontWeight: 800, display: "flex", alignItems: "center", gap: "6px" }}>
-                      ✅ Conforme EUDR
+                      ✅ {tr("Conforme EUDR", "EUDR Compliant")}
                     </span>
                   ) : checkResult?.status === "attention" ? (
                     <span style={{ color: "#f59e0b", fontSize: "15px", fontWeight: 800, display: "flex", alignItems: "center", gap: "6px" }}>
-                      ⚠️ Alerta Detectado
+                      ⚠️ {tr("Alerta Detectado", "Alert Detected")}
                     </span>
                   ) : (
-                    <span style={{ color: "#ef4444", fontSize: "14px", fontWeight: 700 }}>Erro na consulta</span>
+                    <span style={{ color: "#ef4444", fontSize: "14px", fontWeight: 700 }}>{tr("Erro na consulta", "Query error")}</span>
                   )}
                 </div>
                 <span style={{ fontSize: "11px", color: "var(--text-tertiary)" }}>
-                  {checkResult ? `Auditado em ${new Date(checkResult.checkedAt).toLocaleDateString("pt-BR")}` : "Aguardando retorno"}
+                  {checkResult ? `${tr("Auditado em", "Audited on")} ${new Date(checkResult.checkedAt).toLocaleDateString(numberLocale)}` : tr("Aguardando retorno", "Awaiting response")}
                 </span>
               </div>
             </div>
@@ -921,10 +924,10 @@ export function QuickVerifyView({
                     }}
                   >
                     {checkResult.status === "clear"
-                      ? "Área Sem Desmatamento Após 31/12/2020"
+                      ? tr("Área Sem Desmatamento Após 31/12/2020", "Deforestation-Free Area After 31/12/2020")
                       : checkResult.status === "attention"
-                      ? "Alerta de Supressão / Mudança de Cobertura"
-                      : "Erro na Checagem Remota"}
+                      ? tr("Alerta de Supressão / Mudança de Cobertura", "Clearing / Land Cover Change Alert")
+                      : tr("Erro na Checagem Remota", "Remote Check Error")}
                   </h4>
                   <p style={{ fontSize: "13px", margin: 0, color: "var(--text-secondary)" }}>
                     {checkResult.message}
@@ -957,7 +960,7 @@ export function QuickVerifyView({
                           border: "1px solid var(--line)",
                         }}
                       >
-                        NDVI recente: <strong>{checkResult.sentinelNdvi.ndviRecent ?? "—"}</strong>
+                        {tr("NDVI recente", "Recent NDVI")}: <strong>{checkResult.sentinelNdvi.ndviRecent ?? "—"}</strong>
                       </span>
                       <span
                         style={{
@@ -975,7 +978,7 @@ export function QuickVerifyView({
                       </span>
                       {!checkResult.sentinelNdvi.configured && (
                         <span style={{ color: "var(--text-tertiary)" }}>
-                          Configure SH_CLIENT_ID e SH_CLIENT_SECRET para NDVI automático.
+                          {tr("Configure SH_CLIENT_ID e SH_CLIENT_SECRET para NDVI automático.", "Set SH_CLIENT_ID and SH_CLIENT_SECRET for automatic NDVI.")}
                         </span>
                       )}
                     </div>
@@ -996,17 +999,17 @@ export function QuickVerifyView({
             >
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "16px" }}>
                 <h4 style={{ fontSize: "15px", fontWeight: 700, margin: 0 }}>
-                  Visualização de Satélite do Polígono
+                  {tr("Visualização de Satélite do Polígono", "Satellite View of the Polygon")}
                 </h4>
                 <span style={{ fontSize: "12px", color: "var(--text-tertiary)" }}>
-                  Camadas: Imagem de Alta Resolução + Vetor KML
+                  {tr("Camadas: Imagem de Alta Resolução + Vetor KML", "Layers: High-Resolution Imagery + KML Vector")}
                 </span>
               </div>
 
               <div style={{ borderRadius: "12px", overflow: "hidden", height: "400px" }}>
                 <MapPreviewComponent
                   geometry={geometry}
-                  plotName={fileName || "Talhão KML"}
+                  plotName={fileName || tr("Talhão KML", "KML Plot")}
                   plotArea={area}
                 />
               </div>
@@ -1025,7 +1028,7 @@ export function QuickVerifyView({
                 <div>
                   <div style={{ display: "flex", alignItems: "center", gap: "10px" }}>
                     <h4 style={{ fontSize: "17px", fontWeight: 700, margin: 0 }}>
-                      Hub de Auditoria Cruzada — 9 Plataformas Oficiais
+                      {tr("Hub de Auditoria Cruzada — 9 Plataformas Oficiais", "Cross-Audit Hub — 9 Official Platforms")}
                     </h4>
                     {downloadFeedback && (
                       <span
@@ -1044,7 +1047,7 @@ export function QuickVerifyView({
                     )}
                   </div>
                   <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: "4px 0 0 0", maxWidth: "720px" }}>
-                    Valide a conformidade do talhão em múltiplos satélites e portais oficiais com coordenadas, links diretos e arquivos prontos para importação.
+                    {tr("Valide a conformidade do talhão em múltiplos satélites e portais oficiais com coordenadas, links diretos e arquivos prontos para importação.", "Validate the plot's compliance across multiple satellites and official portals with coordinates, direct links and import-ready files.")}
                   </p>
                 </div>
                 <button
@@ -1060,7 +1063,7 @@ export function QuickVerifyView({
                     cursor: "pointer",
                   }}
                 >
-                  🔑 Guia de APIs & Conexões
+                  🔑 {tr("Guia de APIs & Conexões", "APIs & Connections Guide")}
                 </button>
               </div>
 
@@ -1079,17 +1082,26 @@ export function QuickVerifyView({
               >
                 <span style={{ fontSize: "18px", lineHeight: 1 }}>💡</span>
                 <div style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: 1.45 }}>
-                  <strong style={{ color: "var(--text-primary)" }}>Como funcionam os acessos às plataformas:</strong>
+                  <strong style={{ color: "var(--text-primary)" }}>{tr("Como funcionam os acessos às plataformas:", "How platform access works:")}</strong>
                   <br />
-                  Plataformas como <strong>Global Forest Watch</strong>, <strong>Sentinel Hub</strong> e <strong>Google Satélite</strong> abrem com <strong>zoom direto no seu talhão</strong>.
-                  Já portais governamentais como <strong>MapBiomas</strong>, <strong>Forest EU</strong> e <strong>TerraBrasilis</strong> não leem coordenadas na URL; para consultá-los, clique no botão <strong>"📥 Baixar GeoJSON"</strong> ou <strong>"📥 Baixar KML"</strong> no card da plataforma e carregue o arquivo no mapa do portal (Upload AOI / Importar Camada).
+                  {locale === "en" ? (
+                    <>
+                      Platforms such as <strong>Global Forest Watch</strong>, <strong>Sentinel Hub</strong> and <strong>Google Satellite</strong> open with <strong>direct zoom on your plot</strong>.
+                      Government portals such as <strong>MapBiomas</strong>, <strong>Forest EU</strong> and <strong>TerraBrasilis</strong> do not read coordinates from the URL; to check them, click <strong>"📥 Download GeoJSON"</strong> or <strong>"📥 Download KML"</strong> on the platform card and load the file on the portal map (Upload AOI / Import Layer).
+                    </>
+                  ) : (
+                    <>
+                      Plataformas como <strong>Global Forest Watch</strong>, <strong>Sentinel Hub</strong> e <strong>Google Satélite</strong> abrem com <strong>zoom direto no seu talhão</strong>.
+                      Já portais governamentais como <strong>MapBiomas</strong>, <strong>Forest EU</strong> e <strong>TerraBrasilis</strong> não leem coordenadas na URL; para consultá-los, clique no botão <strong>"📥 Baixar GeoJSON"</strong> ou <strong>"📥 Baixar KML"</strong> no card da plataforma e carregue o arquivo no mapa do portal (Upload AOI / Importar Camada).
+                    </>
+                  )}
                 </div>
               </div>
 
               {/* Filtros de Categoria */}
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "16px", flexWrap: "wrap" }}>
                 <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--text-tertiary)", marginRight: "4px" }}>
-                  FILTRAR:
+                  {tr("FILTRAR:", "FILTER:")}
                 </span>
                 <button
                   onClick={() => setFilterCategory("all")}
@@ -1104,7 +1116,7 @@ export function QuickVerifyView({
                     cursor: "pointer",
                   }}
                 >
-                  🌐 Todas ({platforms.length})
+                  🌐 {tr("Todas", "All")} ({platforms.length})
                 </button>
                 <button
                   onClick={() => setFilterCategory("direct")}
@@ -1119,7 +1131,7 @@ export function QuickVerifyView({
                     cursor: "pointer",
                   }}
                 >
-                  🚀 Zoom Direto no Talhão ({platforms.filter((p) => p.category === "direct").length})
+                  🚀 {tr("Zoom Direto no Talhão", "Direct Zoom to Plot")} ({platforms.filter((p) => p.category === "direct").length})
                 </button>
                 <button
                   onClick={() => setFilterCategory("portal")}
@@ -1134,7 +1146,7 @@ export function QuickVerifyView({
                     cursor: "pointer",
                   }}
                 >
-                  🏛️ Portais Oficiais & Governamentais ({platforms.filter((p) => p.category === "portal").length})
+                  🏛️ {tr("Portais Oficiais & Governamentais", "Official & Government Portals")} ({platforms.filter((p) => p.category === "portal").length})
                 </button>
               </div>
 
@@ -1188,7 +1200,7 @@ export function QuickVerifyView({
                               color: plat.category === "direct" ? "#10b981" : "#0284c7",
                             }}
                           >
-                            {plat.category === "direct" ? "Zoom Direto" : "Portal Oficial"}
+                            {plat.category === "direct" ? tr("Zoom Direto", "Direct Zoom") : tr("Portal Oficial", "Official Portal")}
                           </span>
                         </div>
                         <p
@@ -1228,7 +1240,7 @@ export function QuickVerifyView({
 
                           <button
                             onClick={() => handleCopyCoords(plat.name)}
-                            title="Copiar latitude e longitude para colar na busca do portal"
+                            title={tr("Copiar latitude e longitude para colar na busca do portal", "Copy latitude and longitude to paste into the portal search")}
                             style={{
                               background: "var(--surface)",
                               border: "1px solid var(--line-strong)",
@@ -1241,7 +1253,7 @@ export function QuickVerifyView({
                               whiteSpace: "nowrap",
                             }}
                           >
-                            {copiedPlatformName === plat.name ? "✓ Copiado!" : "📋 Lat/Lng"}
+                            {copiedPlatformName === plat.name ? tr("✓ Copiado!", "✓ Copied!") : "📋 Lat/Lng"}
                           </button>
                         </div>
 
@@ -1250,7 +1262,7 @@ export function QuickVerifyView({
                           <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                             <button
                               onClick={handleDownloadGeoJson}
-                              title="Baixar arquivo GeoJSON para importar neste portal"
+                              title={tr("Baixar arquivo GeoJSON para importar neste portal", "Download a GeoJSON file to import into this portal")}
                               style={{
                                 flex: 1,
                                 background: "rgba(2, 132, 199, 0.08)",
@@ -1267,12 +1279,12 @@ export function QuickVerifyView({
                                 gap: "4px",
                               }}
                             >
-                              📥 Baixar GeoJSON
+                              📥 {tr("Baixar GeoJSON", "Download GeoJSON")}
                             </button>
 
                             <button
                               onClick={handleDownloadKml}
-                              title="Baixar arquivo KML para importar neste portal"
+                              title={tr("Baixar arquivo KML para importar neste portal", "Download a KML file to import into this portal")}
                               style={{
                                 flex: 1,
                                 background: "rgba(16, 185, 129, 0.08)",
@@ -1289,7 +1301,7 @@ export function QuickVerifyView({
                                 gap: "4px",
                               }}
                             >
-                              📥 Baixar KML
+                              📥 {tr("Baixar KML", "Download KML")}
                             </button>
                           </div>
                         )}
@@ -1374,10 +1386,10 @@ export function QuickVerifyView({
                 <span style={{ fontSize: "28px" }}>🔑</span>
                 <div>
                   <h3 style={{ fontSize: "19px", fontWeight: 800, margin: 0 }}>
-                    Guia de Obtenção de APIs & Acessos
+                    {tr("Guia de Obtenção de APIs & Acessos", "Guide to Obtaining APIs & Access")}
                   </h3>
                   <p style={{ fontSize: "12.5px", color: "var(--text-secondary)", margin: "2px 0 0 0" }}>
-                    Como obter chaves, tokens e conectar cada uma das 9 plataformas ao sistema FAF
+                    {tr("Como obter chaves, tokens e conectar cada uma das 9 plataformas ao sistema FAF", "How to get keys and tokens and connect each of the 9 platforms to the FAF system")}
                   </p>
                 </div>
               </div>
@@ -1447,7 +1459,7 @@ export function QuickVerifyView({
                   cursor: "pointer",
                 }}
               >
-                Entendido, Fechar
+                {tr("Entendido, Fechar", "Got it, Close")}
               </button>
             </div>
           </div>

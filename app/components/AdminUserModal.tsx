@@ -4,6 +4,7 @@ import React from "react";
 import { UserForm } from "./admin/UserForm";
 import { UserTable } from "./admin/UserTable";
 import type { UserProfile } from "../lib/types";
+import { useTranslation } from "../hooks/useTranslation";
 
 interface AdminUserModalProps {
   showAdminModal: boolean;
@@ -82,6 +83,7 @@ export function AdminUserModal({
   onAdminUpdateUser,
   onChangePassword,
 }: AdminUserModalProps) {
+  const { tr } = useTranslation();
   if (!showAdminModal) return null;
 
   return (
@@ -90,10 +92,10 @@ export function AdminUserModal({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "20px" }}>
           <div>
             <h3 style={{ margin: 0, fontSize: "18px", color: "var(--forest-950)", fontWeight: 700 }}>
-              {loggedUserRole === "admin" ? "Gestão de Usuários · Painel ADM" : "Alterar Minha Senha"}
+              {loggedUserRole === "admin" ? tr("Gestão de Usuários · Painel ADM", "User Management · Admin Panel") : tr("Alterar Minha Senha", "Change My Password")}
             </h3>
             <p style={{ margin: "2px 0 0", color: "var(--muted)", fontSize: "12px" }}>
-              {loggedUserRole === "admin" ? "Adicione, remova ou altere permissões do sistema." : "Altere a sua senha de acesso ao sistema."}
+              {loggedUserRole === "admin" ? tr("Adicione, remova ou altere permissões do sistema.", "Add, remove or change system permissions.") : tr("Altere a sua senha de acesso ao sistema.", "Change your system access password.")}
             </p>
           </div>
           <button
@@ -123,7 +125,7 @@ export function AdminUserModal({
         )}
 
         <h4 style={{ margin: "0 0 12px", fontSize: "13px", color: "var(--forest-950)", fontWeight: 700 }}>
-          {loggedUserRole === "admin" ? `📋 Usuários Ativos (${Object.keys(usersMap).length})` : "👤 Seu Perfil"}
+          {loggedUserRole === "admin" ? `📋 ${tr("Usuários Ativos", "Active Users")} (${Object.keys(usersMap).length})` : `👤 ${tr("Seu Perfil", "Your Profile")}`}
         </h4>
 
         {adminErrorMsg && loggedUserRole !== "admin" && <p style={{ color: "var(--danger)", fontSize: "12px", margin: "0 0 10px", fontWeight: 600 }}>{adminErrorMsg}</p>}

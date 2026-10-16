@@ -38,7 +38,7 @@ export function EudrHeader({
   onOpenCloudExplorer,
 }: EudrHeaderProps) {
   const { isDark } = useTheme();
-  const { locale, t } = useTranslation();
+  const { locale, t, tr } = useTranslation();
 
   const handleNavClick = (e: React.MouseEvent, action?: () => void) => {
     if (typeof window !== "undefined") {
@@ -179,7 +179,7 @@ export function EudrHeader({
                   cursor: "pointer",
                 }}
               >
-                Verificar KML
+                {tr("Verificar KML", "Verify KML")}
               </a>
             )}
 

@@ -1,6 +1,7 @@
 import { ChangeEvent, DragEvent, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { type GeometryData, validatePolygonTopology } from "../lib/eudr";
+import { useTranslation } from "../hooks/useTranslation";
 
 const MapPreviewComponent = dynamic(() => import("../MapPreviewComponent"), {
   ssr: false,
@@ -34,6 +35,7 @@ export function GeometryImporter({
   onDragLeave,
   onDrop,
 }: Props) {
+  const { locale, tr } = useTranslation();
   const topology = useMemo(() => {
     return geometry ? validatePolygonTopology(geometry) : null;
   }, [geometry]);
@@ -43,8 +45,8 @@ export function GeometryImporter({
       <div className="card-title">
         <span>02</span>
         <div>
-          <h3>Geometria da área</h3>
-          <p>A área em hectares e a consistência topológica são calculadas automaticamente.</p>
+          <h3>{tr("Geometria da área", "Area geometry")}</h3>
+          <p>{tr("A área em hectares e a consistência topológica são calculadas automaticamente.", "Area in hectares and topological consistency are calculated automatically.")}</p>
         </div>
       </div>
 
@@ -104,10 +106,10 @@ export function GeometryImporter({
           }}
         >
           {isDragging
-            ? "Solte o arquivo KML ou GeoJSON aqui..."
+            ? tr("Solte o arquivo KML ou GeoJSON aqui...", "Drop the KML or GeoJSON file here...")
             : fileName
-            ? `Arquivo: ${fileName}`
-            : "Arraste e solte o arquivo KML/GeoJSON aqui ou clique para selecionar"}
+            ? `${tr("Arquivo", "File")}: ${fileName}`
+            : tr("Arraste e solte o arquivo KML/GeoJSON aqui ou clique para selecionar", "Drag and drop the KML/GeoJSON file here or click to select")}
         </strong>
         <small
           style={{
@@ -116,10 +118,10 @@ export function GeometryImporter({
           }}
         >
           {isDragging
-            ? "Suporta arquivos .kml, .geojson e .json"
+            ? tr("Suporta arquivos .kml, .geojson e .json", "Supports .kml, .geojson and .json files")
             : geometry
-            ? "Arquivo carregado. Clique ou arraste outro para substituir."
-            : "Formatos aceitos: .kml, .geojson ou .json (WGS84 ou UTM SIRGAS 2000)"}
+            ? tr("Arquivo carregado. Clique ou arraste outro para substituir.", "File loaded. Click or drag another one to replace it.")
+            : tr("Formatos aceitos: .kml, .geojson ou .json (WGS84 ou UTM SIRGAS 2000)", "Accepted formats: .kml, .geojson or .json (WGS84 or UTM SIRGAS 2000)")}
         </small>
       </label>
 
@@ -128,7 +130,7 @@ export function GeometryImporter({
       {/* Alertas de Topologia */}
       {topology && !topology.valid && (
         <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "10px", padding: "12px 16px", marginTop: "12px" }}>
-          <strong style={{ color: "#991b1b", fontSize: "13px", display: "block", marginBottom: "4px" }}>⚠️ Problemas Topológicos Detectados:</strong>
+          <strong style={{ color: "#991b1b", fontSize: "13px", display: "block", marginBottom: "4px" }}>⚠️ {tr("Problemas Topológicos Detectados:", "Topology Problems Detected:")}</strong>
           <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#b91c1c" }}>
             {topology.errors.map((err, i) => (
               <li key={i}>{err}</li>
@@ -139,7 +141,7 @@ export function GeometryImporter({
 
       {topology && topology.warnings.length > 0 && (
         <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "12px 16px", marginTop: "12px" }}>
-          <strong style={{ color: "#92400e", fontSize: "13px", display: "block", marginBottom: "4px" }}>ℹ️ Avisos de Conformidade da Geometria:</strong>
+          <strong style={{ color: "#92400e", fontSize: "13px", display: "block", marginBottom: "4px" }}>ℹ️ {tr("Avisos de Conformidade da Geometria:", "Geometry Compliance Warnings:")}</strong>
           <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#b45309" }}>
             {topology.warnings.map((warn, i) => (
               <li key={i}>{warn}</li>
@@ -153,9 +155,9 @@ export function GeometryImporter({
           <MapPreviewComponent geometry={geometry} />
           <div className="metrics">
             <div>
-              <span>Área calculada</span>
+              <span>{tr("Área calculada", "Calculated area")}</span>
               <strong>
-                {area.toLocaleString("pt-BR", {
+                {area.toLocaleString(locale === "en" ? "en-US" : "pt-BR", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}{" "}
@@ -163,17 +165,19 @@ export function GeometryImporter({
               </strong>
             </div>
             <div>
-              <span>Polígonos / Furos</span>
+              <span>{tr("Polígonos / Furos", "Polygons / Holes")}</span>
               <strong>
-                {geometry.polygons.length} pol. ({topology?.stats.totalVertices || 0} vértices)
+                {geometry.polygons.length} pol. ({topology?.stats.totalVertices || 0} {tr("vértices", "vertices")})
               </strong>
             </div>
             <div>
-              <span>Sistema de Coordenadas</span>
+              <span>{tr("Sistema de Coordenadas", "Coordinate System")}</span>
               <strong>WGS 84 (EPSG:4326)</strong>
             </div>
             <p style={{ color: topology?.valid ? "#166534" : "#991b1b" }}>
-              {topology?.valid ? "✓ Geometria fechada e validada para submissão EUDR." : "⚠️ Ajuste os erros topológicos antes de submeter."}
+              {topology?.valid
+                ? tr("✓ Geometria fechada e validada para submissão EUDR.", "✓ Geometry closed and validated for EUDR submission.")
+                : tr("⚠️ Ajuste os erros topológicos antes de submeter.", "⚠️ Fix the topology errors before submitting.")}
             </p>
             {centerCoord && (
               <a
@@ -183,7 +187,7 @@ export function GeometryImporter({
                 target="_blank"
                 rel="noreferrer"
               >
-                Visualizar no Google Maps ↗
+                {tr("Visualizar no Google Maps ↗", "View on Google Maps ↗")}
               </a>
             )}
           </div>

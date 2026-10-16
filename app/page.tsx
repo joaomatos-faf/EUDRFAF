@@ -28,6 +28,7 @@ import { useMunicipalities } from "./hooks/useMunicipalities";
 import { useMapbiomasCheck } from "./hooks/useMapbiomasCheck";
 import { useGeometryExport } from "./hooks/useGeometryExport";
 import { useR2Publish } from "./hooks/useR2Publish";
+import { useTranslation } from "./hooks/useTranslation";
 import { recordAuditLog } from "./lib/auditLogger";
 import {
   sanitizePlotId,
@@ -50,6 +51,13 @@ export default function Home() {
   const [showNewProcessModal, setShowNewProcessModal] = useState(false);
   const [showDueDiligence, setShowDueDiligence] = useState(false);
   const { toasts, addToast, dismissToast } = useToast();
+  const { tr } = useTranslation();
+  const loginCommon = {
+    userLabel: tr("Usuário", "Username"),
+    passLabel: tr("Senha", "Password"),
+    passPlaceholder: "••••••••",
+    backText: tr("‹ Voltar ao Início", "‹ Back to Home"),
+  };
 
   // Hook de gerenciamento de usuário
   const userMgmt = useUserManagement((fullName) => {
@@ -294,15 +302,15 @@ export default function Home() {
           loginPassword={userMgmt.loginPassword}
           setLoginPassword={userMgmt.setLoginPassword}
           loginError={userMgmt.loginError}
-          title="Verificador Rápido de KML"
-          eyebrow="FAF Coffees • Auditoria Instantânea EUDR"
-          subtitle="Informe suas credenciais de administrador ou operador para verificar arquivos KML diretamente."
-          buttonText="Acessar Verificador ➔"
-          userLabel="Usuário"
-          passLabel="Senha"
-          userPlaceholder="ex: admin ou joaomatos"
-          passPlaceholder="••••••••"
-          backText="‹ Voltar ao Início"
+          {...loginCommon}
+          title={tr("Verificador Rápido de KML", "Quick KML Verifier")}
+          eyebrow={tr("FAF Coffees • Auditoria Instantânea EUDR", "FAF Coffees • Instant EUDR Audit")}
+          subtitle={tr(
+            "Informe suas credenciais de administrador ou operador para verificar arquivos KML diretamente.",
+            "Enter your administrator or operator credentials to verify KML files directly.",
+          )}
+          buttonText={tr("Acessar Verificador ➔", "Open Verifier ➔")}
+          userPlaceholder={tr("ex: admin ou joaomatos", "e.g. admin or joaomatos")}
           onLogin={async (e) => {
             if (e && typeof e.preventDefault === "function") e.preventDefault();
             const success = await userMgmt.handleLogin(e);
@@ -318,9 +326,12 @@ export default function Home() {
         <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--bg-canvas)", padding: "24px" }}>
           <div style={{ maxWidth: "480px", background: "var(--surface)", border: "1px solid var(--line)", borderRadius: "16px", padding: "32px", textAlign: "center" }}>
             <div style={{ fontSize: "36px", marginBottom: "16px" }}>🔒</div>
-            <h3 style={{ fontSize: "18px", fontWeight: 700, margin: "0 0 8px 0" }}>Acesso Restrito</h3>
+            <h3 style={{ fontSize: "18px", fontWeight: 700, margin: "0 0 8px 0" }}>{tr("Acesso Restrito", "Restricted Access")}</h3>
             <p style={{ fontSize: "13.5px", color: "var(--text-secondary)", margin: "0 0 24px 0" }}>
-              O Verificador Rápido de KML é exclusivo para administradores e operadores de campo. Para consultar seus lotes e contratos, acesse o Portal do Cliente.
+              {tr(
+                "O Verificador Rápido de KML é exclusivo para administradores e operadores de campo. Para consultar seus lotes e contratos, acesse o Portal do Cliente.",
+                "The Quick KML Verifier is restricted to administrators and field operators. To view your lots and contracts, open the Client Portal.",
+              )}
             </p>
             <button
               onClick={() => setActiveView("portal")}
@@ -335,7 +346,7 @@ export default function Home() {
                 cursor: "pointer",
               }}
             >
-              Ir para o Portal do Cliente ➔
+              {tr("Ir para o Portal do Cliente ➔", "Go to Client Portal ➔")}
             </button>
           </div>
         </div>
@@ -344,7 +355,7 @@ export default function Home() {
 
     return (
       <QuickVerifyView
-        userName={userMgmt.loggedUserName || userMgmt.loggedUserKey || "Operador"}
+        userName={userMgmt.loggedUserName || userMgmt.loggedUserKey || tr("Operador", "Operator")}
         userRole={userMgmt.loggedUserRole}
         onLogout={userMgmt.handleLogout}
         onOpenApp={() => setActiveView("app")}
@@ -365,15 +376,15 @@ export default function Home() {
           loginPassword={userMgmt.loginPassword}
           setLoginPassword={userMgmt.setLoginPassword}
           loginError={userMgmt.loginError}
-          title="Dashboard Executivo EUDR"
+          {...loginCommon}
+          title={tr("Dashboard Executivo EUDR", "EUDR Executive Dashboard")}
           eyebrow="FAF Coffees • Business Intelligence"
-          subtitle="Informe suas credenciais para visualizar métricas, mapas e auditorias em tempo real."
-          buttonText="Visualizar Dashboard ➔"
-          userLabel="Usuário"
-          passLabel="Senha"
-          userPlaceholder="ex: admin"
-          passPlaceholder="••••••••"
-          backText="‹ Voltar ao Início"
+          subtitle={tr(
+            "Informe suas credenciais para visualizar métricas, mapas e auditorias em tempo real.",
+            "Enter your credentials to view real-time metrics, maps and audits.",
+          )}
+          buttonText={tr("Visualizar Dashboard ➔", "View Dashboard ➔")}
+          userPlaceholder={tr("ex: admin", "e.g. admin")}
           onLogin={async (e) => {
             if (e && typeof e.preventDefault === "function") e.preventDefault();
             const success = await userMgmt.handleLogin(e);
@@ -432,15 +443,15 @@ export default function Home() {
           loginPassword={userMgmt.loginPassword}
           setLoginPassword={userMgmt.setLoginPassword}
           loginError={userMgmt.loginError}
-          title="Gestão de Contratos e Lotes"
+          {...loginCommon}
+          title={tr("Gestão de Contratos e Lotes", "Contract & Lot Management")}
           eyebrow="FAF Coffees • EUDR R2"
-          subtitle="Informe suas credenciais de administrador ou operador para gerenciar contratos."
-          buttonText="Acessar Contratos ➔"
-          userLabel="Usuário"
-          passLabel="Senha"
-          userPlaceholder="ex: admin"
-          passPlaceholder="••••••••"
-          backText="‹ Voltar ao Início"
+          subtitle={tr(
+            "Informe suas credenciais de administrador ou operador para gerenciar contratos.",
+            "Enter your administrator or operator credentials to manage contracts.",
+          )}
+          buttonText={tr("Acessar Contratos ➔", "Open Contracts ➔")}
+          userPlaceholder={tr("ex: admin", "e.g. admin")}
           onLogin={async (e) => {
             if (e && typeof e.preventDefault === "function") e.preventDefault();
             const success = await userMgmt.handleLogin(e);
@@ -487,15 +498,15 @@ export default function Home() {
           loginPassword={userMgmt.loginPassword}
           setLoginPassword={userMgmt.setLoginPassword}
           loginError={userMgmt.loginError}
-          title="Portal do Cliente & Importador"
+          {...loginCommon}
+          title={tr("Portal do Cliente & Importador", "Client & Importer Portal")}
           eyebrow="FAF Coffees • EUDR R2 Storage"
-          subtitle="Informe suas credenciais para visualizar e baixar arquivos GeoJSON dos seus contratos."
-          buttonText="Acessar Portal ➔"
-          userLabel="Usuário"
-          passLabel="Senha"
-          userPlaceholder="ex: cliente"
-          passPlaceholder="••••••••"
-          backText="‹ Voltar ao Início"
+          subtitle={tr(
+            "Informe suas credenciais para visualizar e baixar arquivos GeoJSON dos seus contratos.",
+            "Enter your credentials to view and download the GeoJSON files for your contracts.",
+          )}
+          buttonText={tr("Acessar Portal ➔", "Open Portal ➔")}
+          userPlaceholder={tr("ex: cliente", "e.g. client")}
           onLogin={async (e) => {
             if (e && typeof e.preventDefault === "function") e.preventDefault();
             const success = await userMgmt.handleLogin(e);
@@ -540,7 +551,7 @@ export default function Home() {
         }}
       >
         <p style={{ color: "#34d399", fontWeight: 700, fontSize: "14px" }}>
-          Carregando sistema FAF EUDR...
+          {tr("Carregando sistema FAF EUDR...", "Loading FAF EUDR system...")}
         </p>
       </div>
     );
@@ -594,27 +605,29 @@ export default function Home() {
 
       <section className="dashboard-head">
         <div className="hero-copy">
-          <p className="section-kicker">Novo processo</p>
-          <h2>Prepare um talhão para EUDR</h2>
+          <p className="section-kicker">{tr("Novo processo", "New process")}</p>
+          <h2>{tr("Prepare um talhão para EUDR", "Prepare a plot for EUDR")}</h2>
           <p>
-            Identifique a área, importe a geometria e valide a cobertura e
-            conformidade no MapBiomas antes de gerar o pacote final.
+            {tr(
+              "Identifique a área, importe a geometria e valide a cobertura e conformidade no MapBiomas antes de gerar o pacote final.",
+              "Identify the area, import the geometry and validate land cover and compliance on MapBiomas before generating the final package.",
+            )}
           </p>
         </div>
-        <div className="status-summary" aria-label="Resumo do processo">
+        <div className="status-summary" aria-label={tr("Resumo do processo", "Process summary")}>
           <div className={geometryExport.geometry ? "complete" : ""}>
-            <span>Arquivo</span>
-            <strong>{geometryExport.geometry ? "Carregado" : "Pendente"}</strong>
+            <span>{tr("Arquivo", "File")}</span>
+            <strong>{geometryExport.geometry ? tr("Carregado", "Loaded") : tr("Pendente", "Pending")}</strong>
           </div>
           <div className={mb.mapbiomasCheck.checkedAt ? "complete" : ""}>
             <span>MapBiomas</span>
             <strong>
-              {mb.mapbiomasCheck.checkedAt ? "Consultado" : "Pendente"}
+              {mb.mapbiomasCheck.checkedAt ? tr("Consultado", "Checked") : tr("Pendente", "Pending")}
             </strong>
           </div>
           <div className={ready ? "complete" : ""}>
-            <span>Pacote EUDR</span>
-            <strong>{ready ? "Pronto" : "Em preparo"}</strong>
+            <span>{tr("Pacote EUDR", "EUDR package")}</span>
+            <strong>{ready ? tr("Pronto", "Ready") : tr("Em preparo", "In progress")}</strong>
           </div>
         </div>
       </section>
@@ -688,12 +701,12 @@ export default function Home() {
           />
 
           <article className="side-card note-card">
-            <strong>Privacidade</strong>
+            <strong>{tr("Privacidade", "Privacy")}</strong>
             <p>
-              Acesso restrito por credenciais. A consulta envia por HTTPS ao
-              Global Forest Watch (GFW) uma cópia temporária da geometria para
-              checagem da série temporal. Os arquivos permanecem salvos
-              localmente.
+              {tr(
+                "Acesso restrito por credenciais. A consulta envia por HTTPS ao Global Forest Watch (GFW) uma cópia temporária da geometria para checagem da série temporal. Os arquivos permanecem salvos localmente.",
+                "Access is restricted by credentials. The check sends a temporary copy of the geometry over HTTPS to Global Forest Watch (GFW) for time-series verification. Files remain stored locally.",
+              )}
             </p>
           </article>
         </aside>

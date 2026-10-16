@@ -4,6 +4,9 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useUserManagement } from "../hooks/useUserManagement";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useTheme } from "../hooks/useTheme";
+import { useTranslation } from "../hooks/useTranslation";
+import { LanguageToggle } from "../components/ui/LanguageToggle";
+import { storageCategoryLabel } from "../lib/i18n";
 
 // Client-only GeoJSON Map Viewer
 const layerUrls = {
@@ -21,6 +24,7 @@ function GeoJsonMap({ geojsonData }: { geojsonData: any }) {
   const [activeLayer, setActiveLayer] = useState<"google" | "esri" | "hybrid" | "osm">("google");
   const [activePeriod, setActivePeriod] = useState<"2020" | "2026">("2026");
   const [isPlayingTimelapse, setIsPlayingTimelapse] = useState(false);
+  const { tr } = useTranslation();
 
   useEffect(() => {
     let interval: NodeJS.Timeout | null = null;
@@ -122,7 +126,7 @@ function GeoJsonMap({ geojsonData }: { geojsonData: any }) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ fontWeight: 800, color: "#34d399" }}>🛰️ SATÉLITE:</span>
+          <span style={{ fontWeight: 800, color: "#34d399" }}>🛰️ {tr("SATÉLITE", "SATELLITE")}:</span>
           {(["google", "esri", "hybrid", "osm"] as const).map((layerKey) => (
             <button
               key={layerKey}
@@ -139,13 +143,13 @@ function GeoJsonMap({ geojsonData }: { geojsonData: any }) {
                 textTransform: "uppercase",
               }}
             >
-              {layerKey === "google" ? "Google HD" : layerKey === "esri" ? "ESRI" : layerKey === "hybrid" ? "Híbrido" : "OSM"}
+              {layerKey === "google" ? "Google HD" : layerKey === "esri" ? "ESRI" : layerKey === "hybrid" ? tr("Híbrido", "Hybrid") : "OSM"}
             </button>
           ))}
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-          <span style={{ fontWeight: 800, color: "#facc15" }}>📅 ÉPOCA:</span>
+          <span style={{ fontWeight: 800, color: "#facc15" }}>📅 {tr("ÉPOCA", "PERIOD")}:</span>
           <button
             onClick={() => {
               setIsPlayingTimelapse(false);
@@ -162,7 +166,7 @@ function GeoJsonMap({ geojsonData }: { geojsonData: any }) {
               cursor: "pointer",
             }}
           >
-            Marco 2020
+            {tr("Marco 2020", "2020 Baseline")}
           </button>
           <button
             onClick={() => {
@@ -180,7 +184,7 @@ function GeoJsonMap({ geojsonData }: { geojsonData: any }) {
               cursor: "pointer",
             }}
           >
-            Atual (2026)
+            {tr("Atual (2026)", "Current (2026)")}
           </button>
 
           <button
@@ -196,7 +200,7 @@ function GeoJsonMap({ geojsonData }: { geojsonData: any }) {
               cursor: "pointer",
             }}
           >
-            {isPlayingTimelapse ? "⏸️ Pausar" : "▶️ Time-Lapse"}
+            {isPlayingTimelapse ? tr("⏸️ Pausar", "⏸️ Pause") : "▶️ Time-Lapse"}
           </button>
         </div>
       </div>
@@ -243,6 +247,7 @@ function formatBytes(bytes: number): string {
 
 export default function CloudStoragePage() {
   const { isDark } = useTheme();
+  const { locale, tr } = useTranslation();
   const [mounted, setMounted] = useState(false);
   const userMgmt = useUserManagement();
 
@@ -291,11 +296,11 @@ export default function CloudStoragePage() {
         setFiles(data.files);
       } else {
         setFiles([]);
-        setFeedback({ type: "error", text: data.error || "Erro ao conectar com o catálogo de arquivos R2." });
+        setFeedback({ type: "error", text: data.error || tr("Erro ao conectar com o catálogo de arquivos R2.", "Error connecting to the R2 file catalog.") });
       }
     } catch (err) {
       console.error("Erro ao carregar arquivos da nuvem:", err);
-      setFeedback({ type: "error", text: "Erro ao conectar com o catálogo de arquivos R2." });
+      setFeedback({ type: "error", text: tr("Erro ao conectar com o catálogo de arquivos R2.", "Error connecting to the R2 file catalog.") });
     } finally {
       setLoading(false);
     }
@@ -438,7 +443,7 @@ export default function CloudStoragePage() {
         setPreviewContent(text.slice(0, 50000));
       }
     } catch (err) {
-      setPreviewContent(`Erro ao carregar pré-visualização: ${err}`);
+      setPreviewContent(`${tr("Erro ao carregar pré-visualização", "Error loading preview")}: ${err}`);
     } finally {
       setPreviewLoading(false);
     }
@@ -464,7 +469,7 @@ export default function CloudStoragePage() {
       if (data.success) {
         setFeedback({
           type: "success",
-          text: `Sucesso: ${keysToDelete.length} arquivo(s) excluído(s) da nuvem R2.`,
+          text: tr(`Sucesso: ${keysToDelete.length} arquivo(s) excluído(s) da nuvem R2.`, `Success: ${keysToDelete.length} file(s) deleted from the R2 cloud.`),
         });
         setSelectedKeys(new Set());
         setDeleteTarget(null);
@@ -473,10 +478,10 @@ export default function CloudStoragePage() {
         }
         await fetchFiles();
       } else {
-        setFeedback({ type: "error", text: data.error || "Erro ao excluir arquivo." });
+        setFeedback({ type: "error", text: data.error || tr("Erro ao excluir arquivo.", "Error deleting the file.") });
       }
     } catch {
-      setFeedback({ type: "error", text: "Erro de comunicação ao excluir arquivo." });
+      setFeedback({ type: "error", text: tr("Erro de comunicação ao excluir arquivo.", "Communication error while deleting the file.") });
     } finally {
       setIsDeleting(false);
     }
@@ -486,12 +491,12 @@ export default function CloudStoragePage() {
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedUploadFiles || selectedUploadFiles.length === 0) {
-      setFeedback({ type: "error", text: "Selecione pelo menos um arquivo para enviar." });
+      setFeedback({ type: "error", text: tr("Selecione pelo menos um arquivo para enviar.", "Select at least one file to upload.") });
       return;
     }
 
     setIsUploading(true);
-    setUploadProgress("Iniciando envio...");
+    setUploadProgress(tr("Iniciando envio...", "Starting upload..."));
 
     const targetFolder = uploadFolder.trim() || currentPath || "uploads";
     let successCount = 0;
@@ -499,7 +504,7 @@ export default function CloudStoragePage() {
 
     for (let i = 0; i < selectedUploadFiles.length; i++) {
       const file = selectedUploadFiles[i];
-      setUploadProgress(`Enviando (${i + 1}/${selectedUploadFiles.length}): ${file.name}...`);
+      setUploadProgress(`${tr("Enviando", "Uploading")} (${i + 1}/${selectedUploadFiles.length}): ${file.name}...`);
 
       const formData = new FormData();
       formData.append("file", file);
@@ -529,11 +534,11 @@ export default function CloudStoragePage() {
     if (successCount > 0) {
       setFeedback({
         type: "success",
-        text: `Upload concluído: ${successCount} arquivo(s) enviado(s) para a pasta "${targetFolder}" com sucesso!`,
+        text: tr(`Upload concluído: ${successCount} arquivo(s) enviado(s) para a pasta "${targetFolder}" com sucesso!`, `Upload complete: ${successCount} file(s) uploaded to the "${targetFolder}" folder successfully!`),
       });
       await fetchFiles();
     } else {
-      setFeedback({ type: "error", text: "Falha ao enviar arquivo(s) para o Cloudflare R2." });
+      setFeedback({ type: "error", text: tr("Falha ao enviar arquivo(s) para o Cloudflare R2.", "Failed to upload file(s) to Cloudflare R2.") });
     }
   };
 
@@ -555,7 +560,7 @@ export default function CloudStoragePage() {
   if (!mounted || userMgmt.isAuthenticated === null) {
     return (
       <div style={{ minHeight: "100vh", background: "#060f0b", display: "grid", placeItems: "center", color: "#6ee7b7", fontFamily: "sans-serif" }}>
-        Carregando FAF Cloud Storage...
+        {tr("Carregando FAF Cloud Storage...", "Loading FAF Cloud Storage...")}
       </div>
     );
   }
@@ -579,7 +584,8 @@ export default function CloudStoragePage() {
           transition: "background 0.3s ease, color 0.3s ease",
         }}
       >
-        <div style={{ position: "absolute", top: "24px", right: "24px" }}>
+        <div style={{ position: "absolute", top: "24px", right: "24px", display: "flex", gap: "10px", alignItems: "center" }}>
+          <LanguageToggle />
           <ThemeToggle />
         </div>
 
@@ -629,14 +635,14 @@ export default function CloudStoragePage() {
               marginBottom: "12px",
             }}
           >
-            🔒 ACESSO RESTRITO · EQUIPE FAF
+            🔒 {tr("ACESSO RESTRITO · EQUIPE FAF", "RESTRICTED ACCESS · FAF TEAM")}
           </div>
 
           <h2 style={{ fontSize: "22px", fontWeight: 800, color: "#ffffff", margin: "0 0 8px" }}>
             FAF Cloud Storage
           </h2>
           <p style={{ fontSize: "13px", color: "#d4c4b6", margin: "0 0 26px", lineHeight: 1.5 }}>
-            Faça login com seu usuário corporativo FAF para gerenciar os arquivos e talhões no Cloudflare R2.
+            {tr("Faça login com seu usuário corporativo FAF para gerenciar os arquivos e talhões no Cloudflare R2.", "Sign in with your FAF corporate account to manage files and plots in Cloudflare R2.")}
           </p>
 
           {userMgmt.loginError && (
@@ -659,13 +665,13 @@ export default function CloudStoragePage() {
           <form onSubmit={userMgmt.handleLogin} style={{ display: "flex", flexDirection: "column", gap: "16px", textAlign: "left" }}>
             <div>
               <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#dfa84a", marginBottom: "6px" }}>
-                USUÁRIO FAF:
+                {tr("USUÁRIO FAF:", "FAF USERNAME:")}
               </label>
               <input
                 type="text"
                 required
                 autoFocus
-                placeholder="ex: joaomatos, faf, admin"
+                placeholder={tr("ex: joaomatos, faf, admin", "e.g. joaomatos, faf, admin")}
                 value={userMgmt.loginUsername}
                 onChange={(e) => userMgmt.setLoginUsername(e.target.value)}
                 style={{
@@ -684,7 +690,7 @@ export default function CloudStoragePage() {
 
             <div>
               <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#dfa84a", marginBottom: "6px" }}>
-                SENHA:
+                {tr("SENHA:", "PASSWORD:")}
               </label>
               <input
                 type="password"
@@ -721,7 +727,7 @@ export default function CloudStoragePage() {
                 boxShadow: "0 8px 20px rgba(189, 40, 32, 0.35)",
               }}
             >
-              🔓 Acessar Nuvem R2
+              🔓 {tr("Acessar Nuvem R2", "Open R2 Cloud")}
             </button>
           </form>
         </div>
@@ -758,10 +764,10 @@ export default function CloudStoragePage() {
         >
           <span style={{ fontSize: "40px", display: "block", marginBottom: "12px" }}>🔒</span>
           <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#ffffff", margin: "0 0 10px" }}>
-            Acesso Restrito à Equipe FAF
+            {tr("Acesso Restrito à Equipe FAF", "Restricted to the FAF Team")}
           </h2>
           <p style={{ fontSize: "13.5px", color: "#d4c4b6", margin: "0 0 24px", lineHeight: 1.6 }}>
-            Olá, <strong>{userMgmt.loggedUserName}</strong>. A gestão bruta do Cloudflare R2 é restrita a operadores internos. Acesse seus lotes pelo Portal do Cliente.
+            {tr("Olá", "Hello")}, <strong>{userMgmt.loggedUserName}</strong>. {tr("A gestão bruta do Cloudflare R2 é restrita a operadores internos. Acesse seus lotes pelo Portal do Cliente.", "Direct Cloudflare R2 management is restricted to internal operators. Access your lots through the Client Portal.")}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             <a
@@ -777,7 +783,7 @@ export default function CloudStoragePage() {
                 boxShadow: "0 4px 15px rgba(209, 160, 104, 0.3)",
               }}
             >
-              🌐 Ir para o Portal do Cliente
+              🌐 {tr("Ir para o Portal do Cliente", "Go to the Client Portal")}
             </a>
             <button
               onClick={userMgmt.handleLogout}
@@ -792,7 +798,7 @@ export default function CloudStoragePage() {
                 cursor: "pointer",
               }}
             >
-              🔄 Trocar de Usuário (Logout)
+              🔄 {tr("Trocar de Usuário (Logout)", "Switch User (Log Out)")}
             </button>
           </div>
         </div>
@@ -848,6 +854,7 @@ export default function CloudStoragePage() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+          <LanguageToggle />
           <ThemeToggle />
 
           <span
@@ -873,7 +880,7 @@ export default function CloudStoragePage() {
               transition: "all 0.15s ease",
             }}
           >
-            Início
+            {tr("Início", "Home")}
           </a>
 
           <button
@@ -887,7 +894,7 @@ export default function CloudStoragePage() {
               cursor: "pointer",
             }}
           >
-            Sair
+            {tr("Sair", "Sign Out")}
           </button>
         </div>
       </header>
@@ -989,7 +996,7 @@ export default function CloudStoragePage() {
                 transition: "all 0.15s ease",
               }}
             >
-              🗂️ Navegador por Pastas (R2)
+              🗂️ {tr("Navegador por Pastas (R2)", "Folder Browser (R2)")}
             </button>
 
             <button
@@ -1009,18 +1016,18 @@ export default function CloudStoragePage() {
                 transition: "all 0.15s ease",
               }}
             >
-              🔍 Pesquisa & Todos os Arquivos
+              🔍 {tr("Pesquisa & Todos os Arquivos", "Search & All Files")}
             </button>
           </div>
 
           {/* Quick Stats Summary */}
           <div style={{ display: "flex", alignItems: "center", gap: "16px", fontSize: "12px", color: "#94a3b8" }}>
             <span>
-              📦 <strong>{metrics.totalCount}</strong> arquivos catalogados
+              📦 <strong>{metrics.totalCount}</strong> {tr("arquivos catalogados", "files cataloged")}
             </span>
             <span>•</span>
             <span>
-              💾 <strong>{metrics.totalFormatted}</strong> tamanho total
+              💾 <strong>{metrics.totalFormatted}</strong> {tr("tamanho total", "total size")}
             </span>
           </div>
         </section>
@@ -1059,7 +1066,7 @@ export default function CloudStoragePage() {
                     gap: "5px",
                   }}
                 >
-                  🏠 Nuvem R2 (Raiz)
+                  🏠 {tr("Nuvem R2 (Raiz)", "R2 Cloud (Root)")}
                 </button>
 
                 {breadcrumbs.map((crumb, idx) => (
@@ -1111,7 +1118,7 @@ export default function CloudStoragePage() {
                       gap: "4px",
                     }}
                   >
-                    ⬆️ Subir Pasta
+                    ⬆️ {tr("Subir Pasta", "Up One Folder")}
                   </button>
                 )}
 
@@ -1134,7 +1141,7 @@ export default function CloudStoragePage() {
                     gap: "4px",
                   }}
                 >
-                  ➕ Upload nesta Pasta
+                  ➕ {tr("Upload nesta Pasta", "Upload to this Folder")}
                 </button>
               </div>
             </div>
@@ -1155,7 +1162,7 @@ export default function CloudStoragePage() {
                     gap: "6px",
                   }}
                 >
-                  📁 Pastas ({currentSubfolders.length})
+                  📁 {tr("Pastas", "Folders")} ({currentSubfolders.length})
                 </h3>
 
                 <div
@@ -1209,7 +1216,7 @@ export default function CloudStoragePage() {
                             {subfolder.name}
                           </h4>
                           <span style={{ fontSize: "11px", color: "#6ee7b7" }}>
-                            {subfolder.fileCount} arquivo(s) • {subfolder.totalSizeFormatted}
+                            {subfolder.fileCount} {tr("arquivo(s)", "file(s)")} • {subfolder.totalSizeFormatted}
                           </span>
                         </div>
                       </div>
@@ -1244,7 +1251,7 @@ export default function CloudStoragePage() {
                     gap: "6px",
                   }}
                 >
-                  📄 Arquivos nesta Pasta ({currentPathFiles.length})
+                  📄 {tr("Arquivos nesta Pasta", "Files in this Folder")} ({currentPathFiles.length})
                 </h3>
 
                 {currentPathFiles.length > 0 && (
@@ -1262,8 +1269,8 @@ export default function CloudStoragePage() {
                       }}
                     >
                       {selectedKeys.size === currentPathFiles.length && currentPathFiles.length > 0
-                        ? "Desmarcar todos"
-                        : "Selecionar todos da pasta"}
+                        ? tr("Desmarcar todos", "Deselect all")
+                        : tr("Selecionar todos da pasta", "Select all in folder")}
                     </button>
 
                     {selectedKeys.size > 0 && (
@@ -1283,7 +1290,7 @@ export default function CloudStoragePage() {
                           cursor: "pointer",
                         }}
                       >
-                        🗑️ Excluir Selecionados ({selectedKeys.size})
+                        🗑️ {tr("Excluir Selecionados", "Delete Selected")} ({selectedKeys.size})
                       </button>
                     )}
                   </div>
@@ -1303,7 +1310,7 @@ export default function CloudStoragePage() {
                 >
                   <span style={{ fontSize: "32px", display: "block", marginBottom: "8px" }}>📂</span>
                   <p style={{ margin: 0, fontSize: "13px" }}>
-                    Esta pasta não contém arquivos diretamente na raiz dela. Clique nas subpastas acima para navegar.
+                    {tr("Esta pasta não contém arquivos diretamente na raiz dela. Clique nas subpastas acima para navegar.", "This folder has no files directly at its root. Click the subfolders above to browse.")}
                   </p>
                 </div>
               ) : (
@@ -1344,11 +1351,11 @@ export default function CloudStoragePage() {
                             style={{ cursor: "pointer", accentColor: "#10b981" }}
                           />
                         </th>
-                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800 }}>NOME DO ARQUIVO</th>
-                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800 }}>FORMATO</th>
-                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right" }}>TAMANHO</th>
-                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800 }}>MODIFICADO</th>
-                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right" }}>AÇÕES</th>
+                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800 }}>{tr("NOME DO ARQUIVO", "FILE NAME")}</th>
+                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800 }}>{tr("FORMATO", "FORMAT")}</th>
+                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right" }}>{tr("TAMANHO", "SIZE")}</th>
+                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800 }}>{tr("MODIFICADO", "MODIFIED")}</th>
+                        <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right" }}>{tr("AÇÕES", "ACTIONS")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1421,14 +1428,14 @@ export default function CloudStoragePage() {
                             </td>
 
                             <td style={{ padding: "12px 16px", color: "#94a3b8", fontSize: "12px" }}>
-                              {new Date(file.lastModified).toLocaleString("pt-BR")}
+                              {new Date(file.lastModified).toLocaleString(locale === "en" ? "en-GB" : "pt-BR")}
                             </td>
 
                             <td style={{ padding: "12px 16px", textAlign: "right" }}>
                               <div style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
                                 <button
                                   onClick={() => handleOpenPreview(file)}
-                                  title="Ver Arquivo / Mapa"
+                                  title={tr("Ver Arquivo / Mapa", "View File / Map")}
                                   style={{
                                     background: "rgba(52, 211, 153, 0.15)",
                                     border: "1px solid rgba(52, 211, 153, 0.3)",
@@ -1443,13 +1450,13 @@ export default function CloudStoragePage() {
                                     gap: "4px",
                                   }}
                                 >
-                                  👁️ Ver
+                                  👁️ {tr("Ver", "View")}
                                 </button>
 
                                 <a
                                   href={file.downloadUrl}
                                   download={file.filename}
-                                  title="Baixar Arquivo"
+                                  title={tr("Baixar Arquivo", "Download File")}
                                   style={{
                                     background: "rgba(59, 130, 246, 0.15)",
                                     border: "1px solid rgba(59, 130, 246, 0.3)",
@@ -1464,12 +1471,12 @@ export default function CloudStoragePage() {
                                     gap: "4px",
                                   }}
                                 >
-                                  ⬇️ Baixar
+                                  ⬇️ {tr("Baixar", "Download")}
                                 </a>
 
                                 <button
                                   onClick={() => setDeleteTarget(file)}
-                                  title="Excluir"
+                                  title={tr("Excluir", "Delete")}
                                   style={{
                                     background: "rgba(239, 68, 68, 0.15)",
                                     border: "1px solid rgba(239, 68, 68, 0.3)",
@@ -1527,7 +1534,7 @@ export default function CloudStoragePage() {
                 </span>
                 <input
                   type="text"
-                  placeholder="Pesquisar por nome de talhão, fazenda, contrato, região ou arquivo..."
+                  placeholder={tr("Pesquisar por nome de talhão, fazenda, contrato, região ou arquivo...", "Search by plot, farm, contract, region or file name...")}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   style={{
@@ -1558,13 +1565,10 @@ export default function CloudStoragePage() {
                   outline: "none",
                 }}
               >
-                <option value="TODAS">Categorias: Todas</option>
-                <option value="Contratos EUDR">Contratos EUDR</option>
-                <option value="Talhões EUDR">Talhões EUDR</option>
-                <option value="Polígonos">Polígonos</option>
-                <option value="Planilhas">Planilhas</option>
-                <option value="Metadados">Metadados</option>
-                <option value="Documentos">Documentos</option>
+                <option value="TODAS">{tr("Categorias: Todas", "Categories: All")}</option>
+                {["Contratos EUDR", "Talhões EUDR", "Polígonos", "Planilhas", "Metadados", "Documentos"].map((cat) => (
+                  <option key={cat} value={cat}>{storageCategoryLabel(cat, locale)}</option>
+                ))}
               </select>
 
               {/* Extension filter */}
@@ -1581,7 +1585,7 @@ export default function CloudStoragePage() {
                   outline: "none",
                 }}
               >
-                <option value="ALL">Formatos: Todos</option>
+                <option value="ALL">{tr("Formatos: Todos", "Formats: All")}</option>
                 <option value="geojson">.geojson</option>
                 <option value="json">.json</option>
                 <option value="xlsx">.xlsx</option>
@@ -1603,9 +1607,9 @@ export default function CloudStoragePage() {
                   outline: "none",
                 }}
               >
-                <option value="name">Ordenar por Nome</option>
-                <option value="date">Ordenar por Data</option>
-                <option value="size">Ordenar por Tamanho</option>
+                <option value="name">{tr("Ordenar por Nome", "Sort by Name")}</option>
+                <option value="date">{tr("Ordenar por Data", "Sort by Date")}</option>
+                <option value="size">{tr("Ordenar por Tamanho", "Sort by Size")}</option>
               </select>
 
               <button
@@ -1651,18 +1655,18 @@ export default function CloudStoragePage() {
                       borderBottom: "1px solid rgba(52, 211, 153, 0.25)",
                     }}
                   >
-                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, minWidth: "220px", whiteSpace: "nowrap" }}>ARQUIVO</th>
-                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, minWidth: "300px", whiteSpace: "nowrap" }}>PASTA / CAMINHO</th>
-                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, minWidth: "150px", whiteSpace: "nowrap" }}>CATEGORIA</th>
-                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right", minWidth: "100px", whiteSpace: "nowrap" }}>TAMANHO</th>
-                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right", minWidth: "160px", whiteSpace: "nowrap" }}>AÇÕES</th>
+                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, minWidth: "220px", whiteSpace: "nowrap" }}>{tr("ARQUIVO", "FILE")}</th>
+                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, minWidth: "300px", whiteSpace: "nowrap" }}>{tr("PASTA / CAMINHO", "FOLDER / PATH")}</th>
+                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, minWidth: "150px", whiteSpace: "nowrap" }}>{tr("CATEGORIA", "CATEGORY")}</th>
+                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right", minWidth: "100px", whiteSpace: "nowrap" }}>{tr("TAMANHO", "SIZE")}</th>
+                    <th style={{ padding: "12px 16px", color: "#a7f3d0", fontWeight: 800, textAlign: "right", minWidth: "160px", whiteSpace: "nowrap" }}>{tr("AÇÕES", "ACTIONS")}</th>
                   </tr>
                 </thead>
                 <tbody>
                   {globalFilteredFiles.length === 0 ? (
                     <tr>
                       <td colSpan={5} style={{ padding: "40px", textAlign: "center", color: "#94a3b8" }}>
-                        Nenhum arquivo encontrado com os filtros selecionados.
+                        {tr("Nenhum arquivo encontrado com os filtros selecionados.", "No files found with the selected filters.")}
                       </td>
                     </tr>
                   ) : (
@@ -1722,7 +1726,7 @@ export default function CloudStoragePage() {
                               display: "inline-block",
                             }}
                           >
-                            {file.category}
+                            {storageCategoryLabel(file.category, locale)}
                           </span>
                         </td>
 
@@ -1745,7 +1749,7 @@ export default function CloudStoragePage() {
                                 cursor: "pointer",
                               }}
                             >
-                              👁️ Ver
+                              👁️ {tr("Ver", "View")}
                             </button>
 
                             <a
@@ -1762,7 +1766,7 @@ export default function CloudStoragePage() {
                                 textDecoration: "none",
                               }}
                             >
-                              ⬇️ Baixar
+                              ⬇️ {tr("Baixar", "Download")}
                             </a>
                           </div>
                         </td>
@@ -1847,7 +1851,7 @@ export default function CloudStoragePage() {
                     textDecoration: "none",
                   }}
                 >
-                  ⬇️ Baixar Arquivo
+                  ⬇️ {tr("Baixar Arquivo", "Download File")}
                 </a>
 
                 <button
@@ -1883,14 +1887,14 @@ export default function CloudStoragePage() {
             >
               {previewLoading ? (
                 <div style={{ textAlign: "center", padding: "60px", color: "#6ee7b7" }}>
-                  Carregando conteúdo do arquivo...
+                  {tr("Carregando conteúdo do arquivo...", "Loading file content...")}
                 </div>
               ) : (
                 <>
                   {previewGeoJson && (
                     <div>
                       <h4 style={{ margin: "0 0 8px", fontSize: "13px", color: "#34d399", fontWeight: 700 }}>
-                        🗺️ Visualização Geográfica (Satélite ESRI)
+                        🗺️ {tr("Visualização Geográfica (Satélite ESRI)", "Geographic View (ESRI Satellite)")}
                       </h4>
                       <GeoJsonMap geojsonData={previewGeoJson} />
                     </div>
@@ -1899,13 +1903,13 @@ export default function CloudStoragePage() {
                   <div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
                       <h4 style={{ margin: 0, fontSize: "13px", color: "#e2e8f0", fontWeight: 700 }}>
-                        📑 Conteúdo Estruturado
+                        📑 {tr("Conteúdo Estruturado", "Structured Content")}
                       </h4>
                       {previewContent && (
                         <button
                           onClick={() => {
                             navigator.clipboard.writeText(previewContent);
-                            setFeedback({ type: "success", text: "Conteúdo copiado com sucesso!" });
+                            setFeedback({ type: "success", text: tr("Conteúdo copiado com sucesso!", "Content copied successfully!") });
                           }}
                           style={{
                             background: "rgba(255, 255, 255, 0.08)",
@@ -1918,7 +1922,7 @@ export default function CloudStoragePage() {
                             cursor: "pointer",
                           }}
                         >
-                          📋 Copiar
+                          📋 {tr("Copiar", "Copy")}
                         </button>
                       )}
                     </div>
@@ -1938,7 +1942,7 @@ export default function CloudStoragePage() {
                         margin: 0,
                       }}
                     >
-                      {previewContent || "Nenhum conteúdo textual disponível para este formato."}
+                      {previewContent || tr("Nenhum conteúdo textual disponível para este formato.", "No text content available for this format.")}
                     </pre>
                   </div>
                 </>
@@ -1978,10 +1982,10 @@ export default function CloudStoragePage() {
               <span style={{ fontSize: "28px" }}>⚠️</span>
               <div>
                 <h3 style={{ margin: 0, color: "#fca5a5", fontSize: "17px", fontWeight: 800 }}>
-                  Confirmar Exclusão no R2
+                  {tr("Confirmar Exclusão no R2", "Confirm Deletion in R2")}
                 </h3>
                 <span style={{ fontSize: "12px", color: "#f87171" }}>
-                  Ação permanente e irreversível
+                  {tr("Ação permanente e irreversível", "Permanent and irreversible action")}
                 </span>
               </div>
             </div>
@@ -1989,11 +1993,11 @@ export default function CloudStoragePage() {
             <p style={{ color: "#e2e8f0", fontSize: "13px", lineHeight: "1.5", margin: "0 0 16px" }}>
               {Array.isArray(deleteTarget) ? (
                 <>
-                  Você está prestes a excluir <strong>{deleteTarget.length} arquivos</strong> da nuvem R2.
+                  {tr("Você está prestes a excluir", "You are about to delete")} <strong>{deleteTarget.length} {tr("arquivos", "files")}</strong> {tr("da nuvem R2.", "from the R2 cloud.")}
                 </>
               ) : (
                 <>
-                  Tem certeza que deseja excluir o arquivo <strong>{deleteTarget.filename}</strong>?
+                  {tr("Tem certeza que deseja excluir o arquivo", "Are you sure you want to delete the file")} <strong>{deleteTarget.filename}</strong>?
                 </>
               )}
             </p>
@@ -2013,7 +2017,7 @@ export default function CloudStoragePage() {
                   cursor: "pointer",
                 }}
               >
-                Cancelar
+                {tr("Cancelar", "Cancel")}
               </button>
 
               <button
@@ -2030,7 +2034,7 @@ export default function CloudStoragePage() {
                   cursor: "pointer",
                 }}
               >
-                {isDeleting ? "Excluindo..." : "Sim, Excluir"}
+                {isDeleting ? tr("Excluindo...", "Deleting...") : tr("Sim, Excluir", "Yes, Delete")}
               </button>
             </div>
           </div>
@@ -2065,7 +2069,7 @@ export default function CloudStoragePage() {
           >
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
               <h3 style={{ margin: 0, color: "#ffffff", fontSize: "17px", fontWeight: 800 }}>
-                ⬆️ Upload de Arquivos para o R2
+                ⬆️ {tr("Upload de Arquivos para o R2", "Upload Files to R2")}
               </h3>
               <button
                 onClick={() => setShowUploadModal(false)}
@@ -2084,11 +2088,11 @@ export default function CloudStoragePage() {
             <form onSubmit={handleUploadSubmit} style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
               <div>
                 <label style={{ display: "block", fontSize: "12px", fontWeight: 800, color: "#a7f3d0", marginBottom: "6px" }}>
-                  PASTA DE DESTINO:
+                  {tr("PASTA DE DESTINO:", "DESTINATION FOLDER:")}
                 </label>
                 <input
                   type="text"
-                  placeholder="ex: mapping_eudr_data/MOGIANA ou contratos_clientes"
+                  placeholder={tr("ex: mapping_eudr_data/MOGIANA ou contratos_clientes", "e.g. mapping_eudr_data/MOGIANA or contratos_clientes")}
                   value={uploadFolder}
                   onChange={(e) => setUploadFolder(e.target.value)}
                   style={{
@@ -2107,7 +2111,7 @@ export default function CloudStoragePage() {
 
               <div>
                 <label style={{ display: "block", fontSize: "12px", fontWeight: 800, color: "#a7f3d0", marginBottom: "6px" }}>
-                  SELECIONAR ARQUIVOS:
+                  {tr("SELECIONAR ARQUIVOS:", "SELECT FILES:")}
                 </label>
                 <div
                   onClick={() => fileInputRef.current?.click()}
@@ -2123,8 +2127,8 @@ export default function CloudStoragePage() {
                   <span style={{ fontSize: "28px", display: "block", marginBottom: "6px" }}>📁</span>
                   <p style={{ margin: 0, fontSize: "13px", fontWeight: 700, color: "#ffffff" }}>
                     {selectedUploadFiles && selectedUploadFiles.length > 0
-                      ? `${selectedUploadFiles.length} arquivo(s) selecionado(s)`
-                      : "Clique para escolher arquivos"}
+                      ? `${selectedUploadFiles.length} ${tr("arquivo(s) selecionado(s)", "file(s) selected")}`
+                      : tr("Clique para escolher arquivos", "Click to choose files")}
                   </p>
                   <span style={{ fontSize: "11px", color: "#6ee7b7" }}>
                     .geojson, .xlsx, .kml, .zip, .json, .pdf
@@ -2161,7 +2165,7 @@ export default function CloudStoragePage() {
                     cursor: "pointer",
                   }}
                 >
-                  Cancelar
+                  {tr("Cancelar", "Cancel")}
                 </button>
 
                 <button
@@ -2178,7 +2182,7 @@ export default function CloudStoragePage() {
                     cursor: "pointer",
                   }}
                 >
-                  {isUploading ? "Enviando..." : "Confirmar e Enviar"}
+                  {isUploading ? tr("Enviando...", "Uploading...") : tr("Confirmar e Enviar", "Confirm and Upload")}
                 </button>
               </div>
             </form>

@@ -13,6 +13,7 @@ import {
 } from "../lib/eudr";
 import type { FormState, MapbiomasCheck } from "../lib/types";
 import type { AuditLogEntry } from "../lib/auditLogger";
+import { useTranslation } from "./useTranslation";
 
 type AuditLogFn = (user: string, name: string, action: AuditLogEntry["action"], category: AuditLogEntry["category"], detail: string, plotId?: string) => void;
 
@@ -26,6 +27,7 @@ export function useGeometryExport(
   recordAuditLog: AuditLogFn,
   loggedUserKey: string | null,
 ) {
+  const { tr } = useTranslation();
   const [geometry, setGeometry] = useState<GeometryData | null>(null);
   const [fileName, setFileName] = useState("");
   const [error, setError] = useState("");
@@ -67,9 +69,9 @@ export function useGeometryExport(
     } catch (problem) {
       setGeometry(null);
       setFileName("");
-      setError(problem instanceof Error ? problem.message : "Não foi possível ler o arquivo.");
+      setError(problem instanceof Error ? problem.message : tr("Não foi possível ler o arquivo.", "The file could not be read."));
     }
-  }, [loggedUserKey, normalizedId, recordAuditLog]);
+  }, [loggedUserKey, normalizedId, recordAuditLog, tr]);
 
   const handleFile = useCallback(async (event: React.ChangeEvent<HTMLInputElement>, mappedBy: string) => {
     const file = event.target.files?.[0];

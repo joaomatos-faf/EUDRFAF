@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import { buildEudrGeoJson, type GeometryData } from "../lib/eudr";
 import type { FormState } from "../lib/types";
 import type { AuditLogEntry } from "../lib/auditLogger";
+import { useTranslation } from "./useTranslation";
 
 type AuditLogFn = (user: string, name: string, action: AuditLogEntry["action"], category: AuditLogEntry["category"], detail: string, plotId?: string) => void;
 
@@ -16,6 +17,7 @@ export function useR2Publish(
   recordAuditLog: AuditLogFn,
   loggedUserKey: string | null,
 ) {
+  const { tr } = useTranslation();
   const [contractIdToPublish] = useState("2026-C001");
   const [isPublishingR2, setIsPublishingR2] = useState(false);
   const [lastPublishedR2Key, setLastPublishedR2Key] = useState<string | null>(null);
@@ -59,17 +61,17 @@ export function useR2Publish(
           `Publicou o GeoJSON do talhão ${normalizedId} no Cloudflare R2 em ${data.key}.`,
           normalizedId,
         );
-        alert(`✅ Arquivo GeoJSON enviado com sucesso para o Cloudflare R2!\n\nCaminho: ${data.key}`);
+        alert(tr(`✅ Arquivo GeoJSON enviado com sucesso para o Cloudflare R2!\n\nCaminho: ${data.key}`, `✅ GeoJSON file uploaded successfully to Cloudflare R2!\n\nPath: ${data.key}`));
       } else {
-        throw new Error(data.error || "Erro ao publicar GeoJSON no Cloudflare R2.");
+        throw new Error(data.error || tr("Erro ao publicar GeoJSON no Cloudflare R2.", "Error publishing GeoJSON to Cloudflare R2."));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Erro desconhecido ao publicar no R2.";
-      alert(`⚠️ Falha no envio do GeoJSON: ${msg}`);
+      const msg = err instanceof Error ? err.message : tr("Erro desconhecido ao publicar no R2.", "Unknown error publishing to R2.");
+      alert(`⚠️ ${tr("Falha no envio do GeoJSON", "GeoJSON upload failed")}: ${msg}`);
     } finally {
       setIsPublishingR2(false);
     }
-  }, [geometry, normalizedId, area, form, contractIdToPublish, loggedUserKey, recordAuditLog]);
+  }, [geometry, normalizedId, area, form, contractIdToPublish, loggedUserKey, recordAuditLog, tr]);
 
   const handleDownloadR2GeoJsonDirect = useCallback(async (key: string) => {
     try {
@@ -84,13 +86,13 @@ export function useR2Publish(
         a.click();
         document.body.removeChild(a);
       } else {
-        throw new Error(data.error || "Não foi possível obter a URL do R2.");
+        throw new Error(data.error || tr("Não foi possível obter a URL do R2.", "Could not get the R2 URL."));
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Erro ao baixar.";
+      const msg = err instanceof Error ? err.message : tr("Erro ao baixar.", "Download error.");
       alert(`⚠️ ${msg}`);
     }
-  }, [normalizedId]);
+  }, [normalizedId, tr]);
 
   return {
     isPublishingR2,

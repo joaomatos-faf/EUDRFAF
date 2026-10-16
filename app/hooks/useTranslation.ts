@@ -7,6 +7,11 @@ const LOCALE_CHANGE_EVENT = "faf_eudr_locale_change";
 const STORAGE_KEY = "faf_eudr_locale";
 const COOKIE_NAME = "faf_eudr_locale";
 
+// Idioma ativo compartilhado por todas as instâncias do hook. É atualizado antes de cada
+// setLocaleState, para que `tr` chamado em callbacks assíncronos use o idioma atual.
+// Começa em "pt", igual ao HTML do servidor.
+let activeLocale: Locale = "pt";
+
 /**
  * Salva cookie com escopo compartilhado para todos os subdomínios (*.fafeu.online)
  */
@@ -102,6 +107,7 @@ export function useTranslation() {
 
   useEffect(() => {
     const activeLoc = detectClientLocale();
+    activeLocale = activeLoc;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- sincroniza com URL/cookie apenas após a hidratação
     setLocaleState(activeLoc);
     setSharedLocaleCookie(activeLoc);
@@ -112,6 +118,7 @@ export function useTranslation() {
     // Escuta evento customizado de troca de idioma disparado por qualquer componente
     const handleLocaleChange = (event: CustomEvent<Locale>) => {
       if (event.detail && (event.detail === "pt" || event.detail === "en")) {
+        activeLocale = event.detail;
         setLocaleState(event.detail);
         setSharedLocaleCookie(event.detail);
         syncUrlWithLocale(event.detail);
@@ -125,6 +132,7 @@ export function useTranslation() {
   }, []);
 
   const setLocale = useCallback((newLocale: Locale) => {
+    activeLocale = newLocale;
     setLocaleState(newLocale);
     try {
       localStorage.setItem(STORAGE_KEY, newLocale);
@@ -141,7 +149,14 @@ export function useTranslation() {
     [locale]
   );
 
-  return { locale, setLocale, t };
+  /** Tradução inline para textos de componente: tr("Salvar", "Save"). Recriada a cada troca de idioma. */
+  const tr = useCallback(
+    (pt: string, en: string): string => (activeLocale === "en" ? en : pt),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `locale` só força nova identidade quando o idioma muda
+    [locale]
+  );
+
+  return { locale, setLocale, t, tr };
 }
 
 /**

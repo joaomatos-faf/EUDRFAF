@@ -22,7 +22,7 @@ export function ContractManagerView({
   onOpenDashboard,
   loggedUserKey = "usuario",
 }: ContractManagerViewProps) {
-  const { locale, t } = useTranslation();
+  const { locale, tr } = useTranslation();
   // Hooks para gerenciamento de dados
   const { contracts, setContracts, plotMasterList, loadContractsAndPlots } = useContractData();
   
@@ -199,7 +199,7 @@ export function ContractManagerView({
           }}
         >
           <p style={{ margin: "0 0 4px 0", fontSize: "12px", color: "#94a3b8" }}>
-            Contratos
+            {tr("Contratos", "Contracts")}
           </p>
           <p style={{ margin: 0, fontSize: "24px", fontWeight: 700, color: "#34d399" }}>
             {contracts.length}
@@ -214,7 +214,7 @@ export function ContractManagerView({
           }}
         >
           <p style={{ margin: "0 0 4px 0", fontSize: "12px", color: "#94a3b8" }}>
-            Lotes
+            {tr("Lotes", "Lots")}
           </p>
           <p style={{ margin: 0, fontSize: "24px", fontWeight: 700, color: "#5eead4" }}>
             {lots.length}
@@ -229,7 +229,7 @@ export function ContractManagerView({
           }}
         >
           <p style={{ margin: "0 0 4px 0", fontSize: "12px", color: "#94a3b8" }}>
-            Talhões
+            {tr("Talhões", "Plots")}
           </p>
           <p style={{ margin: 0, fontSize: "24px", fontWeight: 700, color: "#818cf8" }}>
             {totalPlotsCount}
@@ -244,7 +244,7 @@ export function ContractManagerView({
           }}
         >
           <p style={{ margin: "0 0 4px 0", fontSize: "12px", color: "#94a3b8" }}>
-            Área Total
+            {tr("Área Total", "Total Area")}
           </p>
           <p style={{ margin: 0, fontSize: "24px", fontWeight: 700, color: "#f87171" }}>
             {grandTotalHectares.toFixed(2)} ha
@@ -307,7 +307,7 @@ export function ContractManagerView({
                 color: "#e2e8f0",
               }}
             >
-              Contratos Salvos
+              {tr("Contratos Salvos", "Saved Contracts")}
             </h2>
             <ContractList
               contracts={contracts}
