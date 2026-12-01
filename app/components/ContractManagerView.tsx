@@ -32,8 +32,11 @@ export function ContractManagerView({
     setContractCode,
     clientName,
     setClientName,
+    metadata,
+    updateMetadataField,
+    officialPdfFile,
+    setOfficialPdfFile,
     editingContractId,
-    setEditingContractId,
     handleStartEditContract,
     handleCancelEdit,
   } = useContractEditing();
@@ -95,7 +98,9 @@ export function ContractManagerView({
       editingContractId,
       contracts,
       loadContractsAndPlots,
-      handleCancelEdit
+      handleCancelEdit,
+      metadata,
+      officialPdfFile
     );
     return success;
   };
@@ -265,6 +270,8 @@ export function ContractManagerView({
             lots={lots}
             contractCode={contractCode}
             clientName={clientName}
+            metadata={metadata}
+            officialPdfFile={officialPdfFile}
             grandTotalHectares={grandTotalHectares}
             totalPlotsCount={totalPlotsCount}
             isSaving={isSaving}
@@ -275,6 +282,8 @@ export function ContractManagerView({
             lotsContainerRef={lotsContainerRef as React.RefObject<HTMLDivElement>}
             onContractCodeChange={setContractCode}
             onClientNameChange={setClientName}
+            onMetadataChange={updateMetadataField}
+            onOfficialPdfChange={setOfficialPdfFile}
             onSave={handleSave}
             onCancel={handleCancelEdit}
             onAddLot={handleAddLot}

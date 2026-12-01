@@ -15,7 +15,20 @@ export interface ContractLotItem {
   plots: ContractPlotItem[];
 }
 
-export interface ContractRecord {
+export interface ContractMetadata {
+  officialContractKey?: string;
+  officialContractName?: string;
+  harvestYear?: string;
+  totalBags?: number;
+  netWeightKg?: number;
+  ncmCode?: string;
+  destinationPort?: string;
+  ddsReferenceNumber?: string;
+  shipmentDate?: string;
+  notes?: string;
+}
+
+export interface ContractRecord extends ContractMetadata {
   id: string;
   contractCode: string;
   clientName: string;

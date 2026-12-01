@@ -1,17 +1,20 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ChangeEvent } from "react";
 import { ClientSelectAutocomplete } from "../ClientSelectAutocomplete";
 import { LotEditor } from "./LotEditor";
 import type { DraftLotItem } from "./types";
 import type { PlotMasterRecord } from "@/app/lib/plotMasterData";
-import type { ContractRecord } from "@/app/lib/contractStore";
+import type { ContractMetadata, ContractRecord } from "@/app/lib/contractStore";
+import { extractContractMetadataFromPdf } from "@/app/lib/pdfContractParser";
 import { useTranslation } from "@/app/hooks/useTranslation";
 
 interface ContractFormProps {
   lots: DraftLotItem[];
   contractCode: string;
   clientName: string;
+  metadata: ContractMetadata;
+  officialPdfFile: File | null;
   grandTotalHectares: number;
   totalPlotsCount: number;
   isSaving: boolean;
@@ -22,6 +25,8 @@ interface ContractFormProps {
   lotsContainerRef: React.RefObject<HTMLDivElement | null>;
   onContractCodeChange: (value: string) => void;
   onClientNameChange: (value: string) => void;
+  onMetadataChange: <K extends keyof ContractMetadata>(field: K, value: ContractMetadata[K]) => void;
+  onOfficialPdfChange: (file: File | null) => void;
   onSave: () => void;
   onCancel: () => void;
   onAddLot: () => void;
@@ -40,6 +45,8 @@ export function ContractForm({
   lots,
   contractCode,
   clientName,
+  metadata,
+  officialPdfFile,
   grandTotalHectares,
   totalPlotsCount,
   isSaving,
@@ -50,6 +57,8 @@ export function ContractForm({
   lotsContainerRef,
   onContractCodeChange,
   onClientNameChange,
+  onMetadataChange,
+  onOfficialPdfChange,
   onSave,
   onCancel,
   onAddLot,
@@ -64,6 +73,61 @@ export function ContractForm({
   onAddMultiplePlotsToLot,
 }: ContractFormProps) {
   const { tr } = useTranslation();
+  const [pdfFeedback, setPdfFeedback] = useState<string>("");
+
+  const handleOfficialPdfSelect = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null;
+    onOfficialPdfChange(file);
+    if (!file) {
+      setPdfFeedback("");
+      return;
+    }
+
+    try {
+      const extracted = await extractContractMetadataFromPdf(file);
+      onMetadataChange("officialContractName", file.name);
+      if (extracted.contractCode && !contractCode.trim()) {
+        onContractCodeChange(extracted.contractCode);
+      }
+      if (extracted.harvestYear && !metadata.harvestYear) {
+        onMetadataChange("harvestYear", extracted.harvestYear);
+      }
+      if (extracted.totalBags && !metadata.totalBags) {
+        onMetadataChange("totalBags", extracted.totalBags);
+      }
+      if (extracted.netWeightKg && !metadata.netWeightKg) {
+        onMetadataChange("netWeightKg", extracted.netWeightKg);
+      }
+      if (extracted.ncmCode) {
+        onMetadataChange("ncmCode", extracted.ncmCode);
+      }
+      if (extracted.destinationPort && !metadata.destinationPort) {
+        onMetadataChange("destinationPort", extracted.destinationPort);
+      }
+      if (extracted.ddsReferenceNumber && !metadata.ddsReferenceNumber) {
+        onMetadataChange("ddsReferenceNumber", extracted.ddsReferenceNumber);
+      }
+
+      setPdfFeedback(
+        extracted.extractedFields.length > 0
+          ? tr(
+              `PDF anexado (${file.name}). ${extracted.extractedFields.length} campo(s) preenchido(s) automaticamente — revise abaixo.`,
+              `PDF attached (${file.name}). ${extracted.extractedFields.length} field(s) auto-filled — review below.`
+            )
+          : tr(
+              `PDF anexado (${file.name}). Preencha ou revise os dados do contrato abaixo.`,
+              `PDF attached (${file.name}). Fill or review the contract details below.`
+            )
+      );
+    } catch {
+      setPdfFeedback(
+        tr(
+          `PDF anexado (${file.name}). Preencha os campos do contrato abaixo.`,
+          `PDF attached (${file.name}). Fill in the contract fields below.`
+        )
+      );
+    }
+  };
   const isContractCodeDuplicate =
     !editingContractId && contractCode.trim()
       ? contracts.some(
@@ -121,6 +185,185 @@ export function ContractForm({
             </small>
           )}
         </label>
+      </div>
+
+      {/* Anexo do Contrato Oficial (PDF) + Dados pertinentes para a tela do importador */}
+      <div
+        style={{
+          background: "rgba(30, 41, 59, 0.55)",
+          border: "1px solid rgba(52, 211, 153, 0.22)",
+          borderRadius: "14px",
+          padding: "16px",
+          marginBottom: "24px",
+        }}
+      >
+        <div
+          style={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
+            marginBottom: "14px",
+          }}
+        >
+          <div>
+            <strong style={{ fontSize: "13px", color: "#e2e8f0", display: "block" }}>
+              📄 {tr("Contrato Oficial (PDF) & Dados para o Importador", "Official Contract (PDF) & Importer Details")}
+            </strong>
+            <small style={{ color: "#94a3b8", fontSize: "11.5px" }}>
+              {tr(
+                "Anexe o PDF oficial para extrair dados automaticamente e disponibilizá-los no Portal do Cliente.",
+                "Attach the official PDF to auto-extract details and display them in the Client Portal."
+              )}
+            </small>
+          </div>
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "8px 14px",
+              borderRadius: "8px",
+              background: "rgba(16, 185, 129, 0.16)",
+              border: "1px solid rgba(52, 211, 153, 0.4)",
+              color: "#6ee7b7",
+              fontSize: "12px",
+              fontWeight: 700,
+              cursor: "pointer",
+            }}
+          >
+            <span>📎 {officialPdfFile || metadata.officialContractName ? tr("Trocar PDF", "Replace PDF") : tr("Anexar Contrato PDF", "Attach Contract PDF")}</span>
+            <input
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={handleOfficialPdfSelect}
+              style={{ display: "none" }}
+            />
+          </label>
+        </div>
+
+        {(pdfFeedback || metadata.officialContractName) && (
+          <div
+            style={{
+              padding: "8px 12px",
+              borderRadius: "8px",
+              background: "rgba(16, 185, 129, 0.1)",
+              border: "1px solid rgba(16, 185, 129, 0.25)",
+              color: "#6ee7b7",
+              fontSize: "12px",
+              marginBottom: "14px",
+            }}
+          >
+            ✅ {pdfFeedback || `${tr("Documento anexado:", "Attached document:")} ${metadata.officialContractName}`}
+          </div>
+        )}
+
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(170px, 1fr))",
+            gap: "12px",
+          }}
+        >
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Safra / Colheita", "Crop Year")}
+            </small>
+            <input
+              type="text"
+              value={metadata.harvestYear || ""}
+              onChange={(e) => onMetadataChange("harvestYear", e.target.value)}
+              placeholder="Ex: 2025/2026"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Qtd. Sacas (60 kg)", "Bags (60 kg)")}
+            </small>
+            <input
+              type="number"
+              min={0}
+              value={metadata.totalBags ?? ""}
+              onChange={(e) => {
+                const bags = e.target.value ? Number(e.target.value) : undefined;
+                onMetadataChange("totalBags", bags);
+                if (bags && !metadata.netWeightKg) {
+                  onMetadataChange("netWeightKg", bags * 60);
+                }
+              }}
+              placeholder="Ex: 320"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Peso Líquido (kg)", "Net Weight (kg)")}
+            </small>
+            <input
+              type="number"
+              min={0}
+              value={metadata.netWeightKg ?? ""}
+              onChange={(e) => onMetadataChange("netWeightKg", e.target.value ? Number(e.target.value) : undefined)}
+              placeholder="Ex: 19200"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Código NCM / HS", "HS / CN Code")}
+            </small>
+            <input
+              type="text"
+              value={metadata.ncmCode || ""}
+              onChange={(e) => onMetadataChange("ncmCode", e.target.value)}
+              placeholder="0901.11.10"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Porto / Destino", "Destination Port")}
+            </small>
+            <input
+              type="text"
+              value={metadata.destinationPort || ""}
+              onChange={(e) => onMetadataChange("destinationPort", e.target.value)}
+              placeholder="Ex: Antwerp / Hamburg"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Data de Embarque", "Shipment Date")}
+            </small>
+            <input
+              type="date"
+              value={metadata.shipmentDate || ""}
+              onChange={(e) => onMetadataChange("shipmentDate", e.target.value)}
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label style={{ gridColumn: "span 2" }}>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Protocolo DDS TRACES NT (opcional)", "TRACES NT DDS Reference (optional)")}
+            </small>
+            <input
+              type="text"
+              value={metadata.ddsReferenceNumber || ""}
+              onChange={(e) => onMetadataChange("ddsReferenceNumber", e.target.value.toUpperCase())}
+              placeholder="Ex: 26BRXXXXXXXXXXXX"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+        </div>
       </div>
 
       <div

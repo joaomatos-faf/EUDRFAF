@@ -16,6 +16,7 @@ import ExecutiveDashboardView from "./components/ExecutiveDashboardView";
 import { QuickVerifyView } from "./components/QuickVerifyView";
 import { PlotIdentificationCard } from "./components/PlotIdentificationCard";
 import { GeometryImporter } from "./components/GeometryImporter";
+import { TracesStandardCard } from "./components/TracesStandardCard";
 import { LocationComplianceCard } from "./components/LocationComplianceCard";
 import { HumanValidationCard } from "./components/HumanValidationCard";
 import { ExportCard } from "./components/ExportCard";
@@ -656,6 +657,11 @@ export default function Home() {
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
             onDrop={handleDrop}
+          />
+
+          <TracesStandardCard
+            geometry={geometryExport.geometry}
+            plotId={normalizedId}
           />
 
           <LocationComplianceCard

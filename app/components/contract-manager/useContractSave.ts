@@ -1,6 +1,20 @@
 import { useState } from "react";
+import type { ContractMetadata } from "@/app/lib/contractStore";
 import type { DraftLotItem } from "./types";
 import { useTranslation } from "@/app/hooks/useTranslation";
+
+function sanitizePathSegment(value: string, fallback: string): string {
+  if (!value || !value.trim()) return fallback;
+  return (
+    value
+      .trim()
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/[^a-zA-Z0-9_\-]/g, "_")
+      .replace(/_+/g, "_")
+      .toUpperCase() || fallback
+  );
+}
 
 /**
  * Hook para gerenciar a lógica de salvamento do contrato
@@ -38,7 +52,9 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
     editingContractId: string | null,
     contracts: { contractCode: string }[],
     onRefresh: () => void,
-    onCancel: () => void
+    onCancel: () => void,
+    metadata?: ContractMetadata,
+    officialPdfFile?: File | null
   ): Promise<boolean> => {
     const validationError = validateContract(contractCode, clientName);
     if (validationError) {
@@ -68,6 +84,34 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
 
     setIsSaving(true);
     try {
+      let resolvedOfficialKey = metadata?.officialContractKey || "";
+      let resolvedOfficialName = metadata?.officialContractName || "";
+
+      // Se um PDF oficial foi anexado, envia primeiro para o Cloudflare R2 na pasta do cliente/contrato
+      if (officialPdfFile) {
+        const cleanClient = sanitizePathSegment(clientName, "CLIENTE");
+        const cleanCode = sanitizePathSegment(contractCode, "CONTRATO");
+        const pdfKey = `contratos_clientes/${cleanClient}/${cleanCode}/contrato_oficial.pdf`;
+        const formData = new FormData();
+        formData.append("file", officialPdfFile);
+        formData.append("key", pdfKey);
+
+        const uploadRes = await fetch("/api/r2/upload", {
+          method: "POST",
+          credentials: "include",
+          body: formData,
+        });
+        const uploadData = await uploadRes.json();
+        if (!uploadRes.ok || !uploadData.success) {
+          throw new Error(
+            uploadData.error ||
+              tr("Falha ao enviar o PDF do contrato oficial para o R2.", "Failed to upload the official contract PDF to R2.")
+          );
+        }
+        resolvedOfficialKey = uploadData.key || pdfKey;
+        resolvedOfficialName = officialPdfFile.name;
+      }
+
       // Salva plots no lookup
       for (const lot of lots) {
         for (const p of lot.plots) {
@@ -75,6 +119,7 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
             await fetch("/api/plot-lookup", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
+              credentials: "include",
               body: JSON.stringify({
                 plotId: p.plotId,
                 producer: p.producer,
@@ -92,12 +137,16 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
       const res = await fetch("/api/r2/copy-contract", {
         method: isEditing ? "PUT" : "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
           id: editingContractId || undefined,
           contractCode: contractCode.trim().toUpperCase(),
           clientName: clientName.trim(),
           lots,
           createdBy: loggedUserKey,
+          ...metadata,
+          officialContractKey: resolvedOfficialKey || undefined,
+          officialContractName: resolvedOfficialName || undefined,
         }),
       });
 
@@ -108,7 +157,6 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
             ? tr(`✅ Contrato ${data.record.contractCode} atualizado com sucesso no Cloudflare R2!`, `✅ Contract ${data.record.contractCode} updated successfully in Cloudflare R2!`)
             : tr(`✅ Contrato ${data.record.contractCode} criado com sucesso no Cloudflare R2!`, `✅ Contract ${data.record.contractCode} created successfully in Cloudflare R2!`)
         );
-        onCancel();
         onCancel();
         onRefresh();
         return true;
@@ -150,19 +198,22 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
   const downloadGeoJson = async (storageKey: string) => {
     setDownloadingKey(storageKey);
     try {
-      const res = await fetch(`/api/r2/download?key=${encodeURIComponent(storageKey)}`);
-      const data = await res.json();
-      if (data.success && data.downloadUrl) {
-        const a = document.createElement("a");
-        a.href = data.downloadUrl;
-        a.download = `${storageKey.split('/').pop() || 'contract'}.zip`;
-        a.target = "_blank";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      } else {
-        throw new Error(data.error || tr("Não foi possível obter a URL do R2.", "Could not get the R2 URL."));
+      const res = await fetch(`/api/r2/download?key=${encodeURIComponent(storageKey)}`, {
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(errData.error || tr("Não foi possível baixar o arquivo do R2.", "Could not download the file from R2."));
       }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = storageKey.split("/").pop() || "contract.geojson";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
     } catch (err) {
       const msg = err instanceof Error ? err.message : tr("Erro ao baixar.", "Download error.");
       alert(`⚠️ ${msg}`);

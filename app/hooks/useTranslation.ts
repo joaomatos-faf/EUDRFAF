@@ -160,10 +160,19 @@ export function useTranslation() {
 }
 
 /**
- * Constrói URL com persistência de idioma para links entre subdomínios
+ * Constrói URL com persistência de idioma para links entre subdomínios.
+ * Em ambiente de preview (*.teste.fafeu.online), mantém a navegação no domínio de teste.
  */
 export function getSubdomainUrl(baseUrl: string, locale: Locale): string {
-  const cleanBase = baseUrl.replace(/\/en\/?$/, "").replace(/\/pt\/?$/, "").replace(/\/$/, "");
+  let resolvedBase = baseUrl;
+  if (typeof window !== "undefined") {
+    const host = window.location.hostname.toLowerCase();
+    const isPreview = host === "teste.fafeu.online" || host.endsWith(".teste.fafeu.online");
+    if (isPreview && resolvedBase.includes("fafeu.online") && !resolvedBase.includes("teste.fafeu.online")) {
+      resolvedBase = resolvedBase.replace("fafeu.online", "teste.fafeu.online");
+    }
+  }
+  const cleanBase = resolvedBase.replace(/\/en\/?$/, "").replace(/\/pt\/?$/, "").replace(/\/$/, "");
   if (locale === "en") {
     return `${cleanBase}/en`;
   }

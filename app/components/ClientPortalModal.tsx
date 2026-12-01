@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { useTranslation } from "../hooks/useTranslation";
 import { ServerStorageExplorer } from "./ServerStorageExplorer";
 import { ThemeToggle } from "./ThemeToggle";
-import { useTheme } from "@/app/hooks/useTheme";
+import type { ContractRecord } from "@/app/lib/contractStore";
 
 export interface PublishedPlotRecord {
   id: string;
@@ -51,6 +51,8 @@ export function ClientPortalModal({
   const { tr } = useTranslation();
   const [currentPortalTab, setCurrentPortalTab] = useState<"contracts" | "server-files">("contracts");
   const [plots, setPlots] = useState<PublishedPlotRecord[]>([]);
+  const [contractRecords, setContractRecords] = useState<ContractRecord[]>([]);
+  const [expandedContractId, setExpandedContractId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [contractFilter, setContractFilter] = useState("TODOS");
   const [searchQuery, setSearchQuery] = useState("");
@@ -73,10 +75,19 @@ export function ClientPortalModal({
       const url = `/api/r2/list${
         params.toString() ? `?${params.toString()}` : ""
       }`;
-      const res = await fetch(url);
-      const data = await res.json();
+      const [plotsRes, contractsRes] = await Promise.all([
+        fetch(url, { credentials: "include" }),
+        fetch("/api/r2/copy-contract", { credentials: "include" }).catch(() => null),
+      ]);
+      const data = await plotsRes.json();
       if (data.success) {
         setPlots(data.plots || []);
+      }
+      if (contractsRes && contractsRes.ok) {
+        const cData = await contractsRes.json();
+        if (Array.isArray(cData.contracts)) {
+          setContractRecords(cData.contracts);
+        }
       }
     } catch {
       setFeedback({
@@ -106,27 +117,29 @@ export function ClientPortalModal({
     setFeedback(null);
     try {
       const res = await fetch(
-        `/api/r2/download?key=${encodeURIComponent(key)}`
+        `/api/r2/download?key=${encodeURIComponent(key)}`,
+        { credentials: "include" }
       );
-      const data = await res.json();
-      if (data.success && data.downloadUrl) {
-        const a = document.createElement("a");
-        a.href = data.downloadUrl;
-        a.download = filename;
-        a.target = "_blank";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-
-        setFeedback({
-          type: "success",
-          text: tr(`Download de ${filename} iniciado com sucesso via Cloudflare R2!`, `Download of ${filename} started successfully via Cloudflare R2!`),
-        });
-      } else {
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
         throw new Error(
-          data.error || tr("Não foi possível obter o link seguro de download.", "Failed to retrieve secure download URL.")
+          errData.error || tr("Não foi possível baixar o arquivo do R2.", "Failed to download file from R2.")
         );
       }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
+
+      setFeedback({
+        type: "success",
+        text: tr(`Download de ${filename} iniciado com sucesso via Cloudflare R2!`, `Download of ${filename} started successfully via Cloudflare R2!`),
+      });
     } catch (err) {
       const msg =
         err instanceof Error ? err.message : tr("Falha ao baixar o arquivo.", "Failed to download file.");
@@ -136,24 +149,20 @@ export function ClientPortalModal({
     }
   };
 
+  const contractDetailsMap = useMemo(() => {
+    const map = new Map<string, ContractRecord>();
+    for (const c of contractRecords) {
+      map.set(c.contractCode.toUpperCase(), c);
+    }
+    return map;
+  }, [contractRecords]);
+
   const clientScopedPlots = useMemo(() => {
     if (loggedUserRole === "client" && loggedClientName) {
       const targetClient = loggedClientName.toLowerCase().trim();
       return plots.filter((plot) => {
         const pClient = (plot.clientName || "").toLowerCase().trim();
-        const pProducer = (plot.producer || "").toLowerCase().trim();
-        const pSupplier = (plot.supplier || "").toLowerCase().trim();
-        return (
-          (pClient &&
-            (pClient.includes(targetClient) ||
-              targetClient.includes(pClient))) ||
-          (pProducer &&
-            (pProducer.includes(targetClient) ||
-              targetClient.includes(pProducer))) ||
-          (pSupplier &&
-            (pSupplier.includes(targetClient) ||
-              targetClient.includes(pSupplier)))
-        );
+        return Boolean(pClient) && pClient === targetClient;
       });
     }
     return plots;
@@ -812,63 +821,103 @@ export function ClientPortalModal({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredContracts.map((contract, idx) => (
-                    <tr
-                      key={contract.contractId || idx}
-                      style={{
-                        borderBottom:
-                          idx === filteredContracts.length - 1
-                            ? 0
-                            : "1px solid var(--line, #dce3de)",
-                        background: idx % 2 === 0 ? "#ffffff" : "#fdfefe",
-                        transition: "background 0.15s ease",
-                      }}
-                    >
-                      {/* Contract */}
-                      <td style={{ padding: "18px 22px" }}>
-                        <span
+                  {filteredContracts.map((contract, idx) => {
+                    const details = contractDetailsMap.get(contract.contractId.toUpperCase());
+                    const isExpanded = expandedContractId === contract.contractId;
+                    return (
+                      <React.Fragment key={contract.contractId || idx}>
+                        <tr
                           style={{
-                            background: "#e0e7ff",
-                            color: "#3730a3",
-                            padding: "6px 12px",
-                            borderRadius: "10px",
-                            fontSize: "13px",
-                            fontWeight: 800,
-                            border: "1px solid #c7d2fe",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "6px",
+                            borderBottom:
+                              !isExpanded && idx === filteredContracts.length - 1
+                                ? 0
+                                : "1px solid var(--line, #dce3de)",
+                            background: idx % 2 === 0 ? "#ffffff" : "#fdfefe",
+                            transition: "background 0.15s ease",
                           }}
                         >
-                          📋 {contract.contractId}
-                        </span>
-                      </td>
+                          {/* Contract */}
+                          <td style={{ padding: "18px 22px" }}>
+                            <div style={{ display: "flex", flexDirection: "column", gap: "6px", alignItems: "flex-start" }}>
+                              <span
+                                style={{
+                                  background: "#e0e7ff",
+                                  color: "#3730a3",
+                                  padding: "6px 12px",
+                                  borderRadius: "10px",
+                                  fontSize: "13px",
+                                  fontWeight: 800,
+                                  border: "1px solid #c7d2fe",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "6px",
+                                }}
+                              >
+                                📋 {contract.contractId}
+                              </span>
+                              {details?.officialContractKey && (
+                                <span style={{ fontSize: "11px", color: "#047857", fontWeight: 700 }}>
+                                  📄 {details.officialContractName || tr("Contrato Oficial PDF", "Official PDF Contract")}
+                                </span>
+                              )}
+                            </div>
+                          </td>
 
-                      {/* Client / Importer */}
-                      <td style={{ padding: "18px 22px" }}>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            gap: "12px",
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: "38px",
-                              height: "38px",
-                              borderRadius: "10px",
-                              background: "#e0f2fe",
-                              color: "#0369a1",
-                              display: "grid",
-                              placeItems: "center",
-                              fontWeight: 800,
-                              fontSize: "15px",
-                            }}
-                          >
-                            🏢
-                          </div>
-                          <div>
+                          {/* Client / Importer */}
+                          <td style={{ padding: "18px 22px" }}>
+                            <div
+                              style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: "12px",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: "38px",
+                                  height: "38px",
+                                  borderRadius: "10px",
+                                  background: "#e0f2fe",
+                                  color: "#0369a1",
+                                  display: "grid",
+                                  placeItems: "center",
+                                  fontWeight: 800,
+                                  fontSize: "15px",
+                                }}
+                              >
+                                🏢
+                              </div>
+                              <div>
+                                <div
+                                  style={{
+                                    fontWeight: 800,
+                                    color: "var(--forest-950, #102c24)",
+                                    fontSize: "14px",
+                                  }}
+                                >
+                                  {contract.clientName}
+                                </div>
+                                <div
+                                  style={{
+                                    fontSize: "12px",
+                                    color: "var(--muted, #66736d)",
+                                    marginTop: "2px",
+                                  }}
+                                >
+                                  {details?.harvestYear
+                                    ? `${tr("Safra", "Crop")}: ${details.harvestYear}`
+                                    : contract.producer
+                                      ? `${tr("Produtor", "Producer")}: ${contract.producer}`
+                                      : tr("Sincronizado com o Cloudflare R2", "Cloudflare R2 Synchronized")}
+                                  {details?.totalBags ? ` · ${details.totalBags} ${tr("sacas", "bags")}` : ""}
+                                  {details?.destinationPort ? ` · ${details.destinationPort}` : ""}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+
+                          {/* Total Area */}
+                          <td style={{ padding: "18px 22px" }}>
                             <div
                               style={{
                                 fontWeight: 800,
@@ -876,103 +925,260 @@ export function ClientPortalModal({
                                 fontSize: "14px",
                               }}
                             >
-                              {contract.clientName}
+                              {contract.totalArea
+                                ? `${contract.totalArea.toFixed(2)} ha`
+                                : "N/A"}
                             </div>
-                            <div
+                            <div style={{ fontSize: "11.5px", color: "var(--muted, #66736d)" }}>
+                              {contract.plotCount} {tr("talhão(ões)", "plot(s)")}
+                            </div>
+                          </td>
+
+                          {/* EUDR Status */}
+                          <td style={{ padding: "18px 22px" }}>
+                            <span
                               style={{
+                                background: "#ecfdf5",
+                                color: "#065f46",
+                                padding: "6px 12px",
+                                borderRadius: "10px",
                                 fontSize: "12px",
-                                color: "var(--muted, #66736d)",
-                                marginTop: "2px",
+                                fontWeight: 800,
+                                border: "1px solid #a7f3d0",
+                                display: "inline-flex",
+                                alignItems: "center",
+                                gap: "6px",
                               }}
                             >
-                              {contract.producer
-                                ? `${tr("Produtor", "Producer")}: ${contract.producer}`
-                                : tr("Sincronizado com o Cloudflare R2", "Cloudflare R2 Synchronized")}
+                              <span>✓</span> {tr("Conforme & Verificado", "Compliant & Verified")}
+                            </span>
+                          </td>
+
+                          {/* Download & Details Actions */}
+                          <td
+                            style={{
+                              padding: "18px 22px",
+                              textAlign: "right",
+                            }}
+                          >
+                            <div style={{ display: "inline-flex", gap: "8px", flexWrap: "wrap", justifyContent: "flex-end" }}>
+                              <button
+                                onClick={() =>
+                                  setExpandedContractId(isExpanded ? null : contract.contractId)
+                                }
+                                style={{
+                                  padding: "10px 14px",
+                                  fontSize: "12.5px",
+                                  fontWeight: 700,
+                                  borderRadius: "10px",
+                                  border: "1px solid var(--line-strong, #c8d3cc)",
+                                  background: isExpanded ? "#e0e7ff" : "#f8fafc",
+                                  color: "#1e293b",
+                                  cursor: "pointer",
+                                }}
+                              >
+                                {isExpanded
+                                  ? tr("▲ Ocultar Detalhes", "▲ Hide Details")
+                                  : tr("▼ Ver Lotes & Contrato", "▼ View Lots & Contract")}
+                              </button>
+
+                              {details?.officialContractKey && (
+                                <button
+                                  onClick={() =>
+                                    handleDownload(
+                                      details.officialContractKey!,
+                                      details.officialContractName || `${contract.contractId}_contrato_oficial.pdf`
+                                    )
+                                  }
+                                  disabled={downloadingKey === details.officialContractKey}
+                                  style={{
+                                    padding: "10px 14px",
+                                    fontSize: "12.5px",
+                                    fontWeight: 800,
+                                    borderRadius: "10px",
+                                    border: "1px solid #6ee7b7",
+                                    background: "#ecfdf5",
+                                    color: "#065f46",
+                                    cursor: "pointer",
+                                  }}
+                                >
+                                  📄 {tr("Contrato PDF", "Contract PDF")}
+                                </button>
+                              )}
+
+                              <button
+                                onClick={() =>
+                                  handleDownload(
+                                    contract.geojsonKey,
+                                    `${contract.contractId}.geojson`
+                                  )
+                                }
+                                disabled={
+                                  downloadingKey === contract.geojsonKey ||
+                                  !contract.geojsonKey
+                                }
+                                style={{
+                                  padding: "10px 18px",
+                                  fontSize: "13px",
+                                  fontWeight: 800,
+                                  borderRadius: "10px",
+                                  border: "none",
+                                  background:
+                                    "linear-gradient(135deg, #092e20 0%, #134e38 100%)",
+                                  color: "#ffffff",
+                                  cursor: contract.geojsonKey
+                                    ? "pointer"
+                                    : "not-allowed",
+                                  opacity: contract.geojsonKey ? 1 : 0.6,
+                                  boxShadow: "0 4px 12px rgba(9, 46, 32, 0.2)",
+                                  transition: "all 0.15s ease",
+                                  display: "inline-flex",
+                                  alignItems: "center",
+                                  gap: "7px",
+                                }}
+                              >
+                                {downloadingKey === contract.geojsonKey
+                                  ? tr("⏳ Baixando...", "⏳ Downloading...")
+                                  : tr("🌐 Baixar GeoJSON (.geojson)", "🌐 Download GeoJSON (.geojson)")}
+                              </button>
                             </div>
-                          </div>
-                        </div>
-                      </td>
+                          </td>
+                        </tr>
 
-                      {/* Total Area */}
-                      <td style={{ padding: "18px 22px" }}>
-                        <div
-                          style={{
-                            fontWeight: 800,
-                            color: "var(--forest-950, #102c24)",
-                            fontSize: "14px",
-                          }}
-                        >
-                          {contract.totalArea
-                            ? `${contract.totalArea.toFixed(2)} ha`
-                            : "N/A"}
-                        </div>
-                      </td>
+                        {isExpanded && (
+                          <tr
+                            style={{
+                              background: "#f8fafc",
+                              borderBottom:
+                                idx === filteredContracts.length - 1
+                                  ? 0
+                                  : "1px solid var(--line, #dce3de)",
+                            }}
+                          >
+                            <td colSpan={5} style={{ padding: "18px 24px" }}>
+                              <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+                                {/* Resumo comercial & regulatório do contrato */}
+                                <div
+                                  style={{
+                                    display: "grid",
+                                    gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
+                                    gap: "10px",
+                                    background: "#ffffff",
+                                    border: "1px solid #e2e8f0",
+                                    borderRadius: "12px",
+                                    padding: "14px",
+                                  }}
+                                >
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("SAFRA", "CROP YEAR")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.harvestYear || "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("SACAS (60 KG)", "BAGS (60 KG)")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.totalBags ? details.totalBags.toLocaleString() : "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("PESO LÍQUIDO", "NET WEIGHT")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.netWeightKg ? `${details.netWeightKg.toLocaleString()} kg` : "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("NCM / HS CODE", "HS / CN CODE")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.ncmCode || "0901.11.10"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("PORTO / DESTINO", "DESTINATION")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.destinationPort || "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("EMBARQUE", "SHIPMENT")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.shipmentDate || "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("PROTOCOLO DDS TRACES", "TRACES DDS REF.")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#047857" }}>{details?.ddsReferenceNumber || "—"}</div>
+                                  </div>
+                                </div>
 
-                      {/* EUDR Status */}
-                      <td style={{ padding: "18px 22px" }}>
-                        <span
-                          style={{
-                            background: "#ecfdf5",
-                            color: "#065f46",
-                            padding: "6px 12px",
-                            borderRadius: "10px",
-                            fontSize: "12px",
-                            fontWeight: 800,
-                            border: "1px solid #a7f3d0",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "6px",
-                          }}
-                        >
-                          <span>✓</span> {tr("Conforme & Verificado", "Compliant & Verified")}
-                        </span>
-                      </td>
-
-                      {/* Download Action */}
-                      <td
-                        style={{
-                          padding: "18px 22px",
-                          textAlign: "right",
-                        }}
-                      >
-                        <button
-                          onClick={() =>
-                            handleDownload(
-                              contract.geojsonKey,
-                              `${contract.contractId}.geojson`
-                            )
-                          }
-                          disabled={
-                            downloadingKey === contract.geojsonKey ||
-                            !contract.geojsonKey
-                          }
-                          style={{
-                            padding: "10px 18px",
-                            fontSize: "13px",
-                            fontWeight: 800,
-                            borderRadius: "10px",
-                            border: "none",
-                            background:
-                              "linear-gradient(135deg, #092e20 0%, #134e38 100%)",
-                            color: "#ffffff",
-                            cursor: contract.geojsonKey
-                              ? "pointer"
-                              : "not-allowed",
-                            opacity: contract.geojsonKey ? 1 : 0.6,
-                            boxShadow: "0 4px 12px rgba(9, 46, 32, 0.2)",
-                            transition: "all 0.15s ease",
-                            display: "inline-flex",
-                            alignItems: "center",
-                            gap: "7px",
-                          }}
-                        >
-                          {downloadingKey === contract.geojsonKey
-                            ? tr("⏳ Baixando...", "⏳ Downloading...")
-                            : tr("🌐 Baixar GeoJSON do Contrato (.geojson)", "🌐 Download Contract GeoJSON (.geojson)")}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                                {/* Lotes e Talhões detalhados */}
+                                {details?.lots && details.lots.length > 0 ? (
+                                  <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
+                                    {details.lots.map((lot) => (
+                                      <div
+                                        key={lot.id || lot.lotNumber}
+                                        style={{
+                                          background: "#ffffff",
+                                          border: "1px solid #e2e8f0",
+                                          borderRadius: "10px",
+                                          padding: "12px 14px",
+                                        }}
+                                      >
+                                        <div style={{ fontWeight: 800, fontSize: "13px", color: "#0f172a", marginBottom: "8px" }}>
+                                          📦 {tr("Lote", "Lot")}: {lot.lotNumber} · {tr("Região", "Region")}: {lot.region} ({lot.plots.length} {tr("talhão(ões)", "plot(s)")})
+                                        </div>
+                                        <div style={{ display: "grid", gap: "6px" }}>
+                                          {lot.plots.map((plot) => (
+                                            <div
+                                              key={plot.plotId}
+                                              style={{
+                                                display: "flex",
+                                                justifyContent: "space-between",
+                                                alignItems: "center",
+                                                flexWrap: "wrap",
+                                                gap: "8px",
+                                                padding: "8px 10px",
+                                                borderRadius: "8px",
+                                                background: "#f8fafc",
+                                                fontSize: "12.5px",
+                                              }}
+                                            >
+                                              <div>
+                                                <strong style={{ color: "#1e293b" }}>{plot.plotId}</strong>
+                                                <span style={{ color: "#475569", marginLeft: "8px" }}>
+                                                  {plot.producer} · {plot.farm} · <strong>{Number(plot.hectares || 0).toFixed(2)} ha</strong>
+                                                </span>
+                                              </div>
+                                              <button
+                                                onClick={() =>
+                                                  handleDownload(
+                                                    plot.targetGeojsonKey || plot.sourceGeojsonKey,
+                                                    `${plot.plotId}.geojson`
+                                                  )
+                                                }
+                                                disabled={downloadingKey === (plot.targetGeojsonKey || plot.sourceGeojsonKey)}
+                                                style={{
+                                                  padding: "5px 10px",
+                                                  fontSize: "11.5px",
+                                                  fontWeight: 700,
+                                                  borderRadius: "7px",
+                                                  border: "1px solid #cbd5e1",
+                                                  background: "#ffffff",
+                                                  color: "#065f46",
+                                                  cursor: "pointer",
+                                                }}
+                                              >
+                                                ⬇️ GeoJSON
+                                              </button>
+                                            </div>
+                                          ))}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                ) : (
+                                  <div style={{ fontSize: "12.5px", color: "#64748b" }}>
+                                    {tr(
+                                      "Nenhum lote detalhado cadastrado para este contrato ainda.",
+                                      "No detailed lots registered for this contract yet."
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

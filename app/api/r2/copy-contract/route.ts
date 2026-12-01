@@ -1,5 +1,5 @@
 import { getObjectFromR2, uploadToR2 } from "@/app/lib/r2";
-import { addContract, updateContract, deleteContract, loadContractsFromR2, saveContractsToR2, ContractRecord, ContractLotItem, ContractPlotItem } from "@/app/lib/contractStore";
+import { addContract, updateContract, deleteContract, loadContractsFromR2, saveContractsToR2, ContractRecord, ContractMetadata, ContractLotItem, ContractPlotItem } from "@/app/lib/contractStore";
 import { getPublishedPlots, loadPublishedPlotsFromR2, type PublishedPlotRecord } from "@/app/lib/clientPortalStore";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 
@@ -135,6 +135,35 @@ async function processContractLots(
   return { processedLots, missingPlots };
 }
 
+interface IncomingContractBody extends ContractMetadata {
+  id?: string;
+  contractCode?: string;
+  clientName?: string;
+  lots?: IncomingLotInput[];
+  createdBy?: string;
+}
+
+function extractContractMetadata(body: IncomingContractBody): ContractMetadata {
+  const cleanStr = (val?: string, max = 160) =>
+    typeof val === "string" && val.trim() ? val.trim().slice(0, max) : undefined;
+  const cleanNum = (val?: number) => {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  return {
+    officialContractKey: cleanStr(body.officialContractKey, 300),
+    officialContractName: cleanStr(body.officialContractName, 180),
+    harvestYear: cleanStr(body.harvestYear, 30),
+    totalBags: cleanNum(body.totalBags),
+    netWeightKg: cleanNum(body.netWeightKg),
+    ncmCode: cleanStr(body.ncmCode, 30),
+    destinationPort: cleanStr(body.destinationPort, 100),
+    ddsReferenceNumber: cleanStr(body.ddsReferenceNumber, 60),
+    shipmentDate: cleanStr(body.shipmentDate, 30),
+    notes: cleanStr(body.notes, 600),
+  };
+}
+
 export async function POST(request: Request) {
   try {
     const session = await getAuthenticatedSession(request);
@@ -152,18 +181,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
-      contractCode?: string;
-      clientName?: string;
-      lots?: IncomingLotInput[];
-      createdBy?: string;
-    };
+    const body = (await request.json()) as IncomingContractBody;
     const {
       contractCode = "",
       clientName = "",
       lots = [],
       createdBy = session.fullName || session.userKey,
     } = body;
+    const metadata = extractContractMetadata(body);
 
     if (!contractCode.trim() || !clientName.trim() || !Array.isArray(lots) || lots.length === 0) {
       return new Response(
@@ -213,6 +238,7 @@ export async function POST(request: Request) {
       lots: processedLots,
       createdAt: new Date().toISOString(),
       createdBy,
+      ...metadata,
     };
 
     addContract(record);
@@ -252,13 +278,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
-      id?: string;
-      contractCode?: string;
-      clientName?: string;
-      lots?: IncomingLotInput[];
-      createdBy?: string;
-    };
+    const body = (await request.json()) as IncomingContractBody;
     const {
       id = "",
       contractCode = "",
@@ -266,6 +286,7 @@ export async function PUT(request: Request) {
       lots = [],
       createdBy = session.fullName || session.userKey,
     } = body;
+    const metadata = extractContractMetadata(body);
 
     if (!id || !contractCode.trim() || !clientName.trim() || !Array.isArray(lots) || lots.length === 0) {
       return new Response(
@@ -307,6 +328,7 @@ export async function PUT(request: Request) {
       lots: processedLots,
       createdAt: new Date().toISOString(),
       createdBy,
+      ...metadata,
     };
 
     updateContract(id, record);

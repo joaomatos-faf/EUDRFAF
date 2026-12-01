@@ -74,11 +74,15 @@ export function middleware(request: NextRequest) {
     return applySecurityHeaders(NextResponse.next());
   }
 
-  // 1. Suporte a subdomínio app.fafeu.online ou preparador.fafeu.online
+  const isPreview =
+    hostname === "teste.fafeu.online" || hostname.endsWith(".teste.fafeu.online");
+  const baseDomain = isPreview ? "teste.fafeu.online" : "fafeu.online";
+
+  // 1. Suporte a subdomínio app.fafeu.online / app.teste.fafeu.online ou preparador.*
   if (hostname.startsWith("app.") || hostname.startsWith("preparador.")) {
     if (pathname === "/landing" || request.nextUrl.searchParams.get("view") === "landing") {
       return applySecurityHeaders(
-        NextResponse.redirect(new URL("https://fafeu.online", request.url), 301)
+        NextResponse.redirect(new URL(`https://${baseDomain}`, request.url), 301)
       );
     }
     if (pathname === "/") {
@@ -89,7 +93,7 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // 2. Suporte a subdomínio cloud.fafeu.online
+  // 2. Suporte a subdomínio cloud.fafeu.online / cloud.teste.fafeu.online
   if (hostname.startsWith("cloud.")) {
     if (pathname === "/cloud") {
       const url = request.nextUrl.clone();
@@ -101,20 +105,20 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Se acessar /cloud no domínio principal fafeu.online, redireciona para o subdomínio cloud.fafeu.online
+  // Se acessar /cloud no domínio principal, redireciona para o subdomínio cloud.* correspondente
   if (!hostname.startsWith("cloud.") && pathname === "/cloud") {
     if (!isLocal) {
       return applySecurityHeaders(
-        NextResponse.redirect(new URL("https://cloud.fafeu.online", request.url), 301)
+        NextResponse.redirect(new URL(`https://cloud.${baseDomain}`, request.url), 301)
       );
     }
   }
 
-  // 3. Suporte a subdomínio contratos.fafeu.online
+  // 3. Suporte a subdomínio contratos.fafeu.online / contratos.teste.fafeu.online
   if (hostname.startsWith("contratos.")) {
     if (pathname === "/landing" || request.nextUrl.searchParams.get("view") === "landing") {
       return applySecurityHeaders(
-        NextResponse.redirect(new URL("https://fafeu.online", request.url), 301)
+        NextResponse.redirect(new URL(`https://${baseDomain}`, request.url), 301)
       );
     }
     if (pathname === "/") {
@@ -125,17 +129,36 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // 4. Suporte a subdomínio portal.fafeu.online ou cliente.fafeu.online
+  // 4. Suporte a subdomínio portal.* / cliente.*
   if (hostname.startsWith("portal.") || hostname.startsWith("cliente.")) {
     if (pathname === "/landing" || request.nextUrl.searchParams.get("view") === "landing") {
       return applySecurityHeaders(
-        NextResponse.redirect(new URL("https://fafeu.online", request.url), 301)
+        NextResponse.redirect(new URL(`https://${baseDomain}`, request.url), 301)
       );
     }
     if (pathname === "/") {
       const url = request.nextUrl.clone();
       url.pathname = "/";
       url.searchParams.set("view", "portal");
+      return applySecurityHeaders(NextResponse.rewrite(url));
+    }
+  }
+
+  // 5. Suporte a subdomínio verify.* e dashboard.*
+  if (hostname.startsWith("verify.")) {
+    if (pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.searchParams.set("view", "verify");
+      return applySecurityHeaders(NextResponse.rewrite(url));
+    }
+  }
+
+  if (hostname.startsWith("dashboard.")) {
+    if (pathname === "/") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.searchParams.set("view", "dashboard");
       return applySecurityHeaders(NextResponse.rewrite(url));
     }
   }

@@ -13,6 +13,7 @@ import {
 import type { MapbiomasCheck } from "../lib/types";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./ui/LanguageToggle";
+import { TracesStandardCard } from "./TracesStandardCard";
 import { useTranslation, getSubdomainUrl } from "../hooks/useTranslation";
 
 const MapPreviewComponent = dynamic<any>(() => import("../MapPreviewComponent"), {
@@ -1014,6 +1015,9 @@ export function QuickVerifyView({
                 />
               </div>
             </div>
+
+            {/* Conferência visual do Padrão TRACES NT (sem alterar o GeoJSON exportado) */}
+            <TracesStandardCard geometry={geometry} plotId={fileName || "PLOT"} />
 
             {/* Hub de Auditoria Cruzada - 9 Plataformas */}
             <div
