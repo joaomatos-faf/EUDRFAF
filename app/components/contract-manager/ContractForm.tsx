@@ -27,6 +27,7 @@ interface ContractFormProps {
   onClientNameChange: (value: string) => void;
   onMetadataChange: <K extends keyof ContractMetadata>(field: K, value: ContractMetadata[K]) => void;
   onOfficialPdfChange: (file: File | null) => void;
+  onApplyExtractedLots?: (newLots: DraftLotItem[]) => void;
   onSave: () => void;
   onCancel: () => void;
   onAddLot: () => void;
@@ -59,6 +60,7 @@ export function ContractForm({
   onClientNameChange,
   onMetadataChange,
   onOfficialPdfChange,
+  onApplyExtractedLots,
   onSave,
   onCancel,
   onAddLot,
@@ -74,6 +76,7 @@ export function ContractForm({
 }: ContractFormProps) {
   const { tr } = useTranslation();
   const [pdfFeedback, setPdfFeedback] = useState<string>("");
+  const [isParsingPdf, setIsParsingPdf] = useState(false);
 
   const handleOfficialPdfSelect = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
@@ -83,40 +86,132 @@ export function ContractForm({
       return;
     }
 
+    setIsParsingPdf(true);
     try {
       const extracted = await extractContractMetadataFromPdf(file);
       onMetadataChange("officialContractName", file.name);
-      if (extracted.contractCode && !contractCode.trim()) {
+      if (extracted.contractCode) {
         onContractCodeChange(extracted.contractCode);
       }
-      if (extracted.harvestYear && !metadata.harvestYear) {
+      if (extracted.clientName) {
+        onClientNameChange(extracted.clientName);
+      }
+      if (extracted.contractDate) {
+        onMetadataChange("contractDate", extracted.contractDate);
+      }
+      if (extracted.harvestYear) {
         onMetadataChange("harvestYear", extracted.harvestYear);
       }
-      if (extracted.totalBags && !metadata.totalBags) {
+      if (extracted.totalBags) {
         onMetadataChange("totalBags", extracted.totalBags);
       }
-      if (extracted.netWeightKg && !metadata.netWeightKg) {
+      if (extracted.netWeightKg) {
         onMetadataChange("netWeightKg", extracted.netWeightKg);
       }
       if (extracted.ncmCode) {
         onMetadataChange("ncmCode", extracted.ncmCode);
       }
-      if (extracted.destinationPort && !metadata.destinationPort) {
+      if (extracted.incoterm) {
+        onMetadataChange("incoterm", extracted.incoterm);
+      }
+      if (extracted.portOfOrigin) {
+        onMetadataChange("portOfOrigin", extracted.portOfOrigin);
+      }
+      if (extracted.destinationPort) {
         onMetadataChange("destinationPort", extracted.destinationPort);
       }
-      if (extracted.ddsReferenceNumber && !metadata.ddsReferenceNumber) {
+      if (extracted.consignee) {
+        onMetadataChange("consignee", extracted.consignee);
+      }
+      if (extracted.finalClient) {
+        onMetadataChange("finalClient", extracted.finalClient);
+      }
+      if (extracted.shipmentDate) {
+        onMetadataChange("shipmentDate", extracted.shipmentDate);
+      }
+      if (extracted.ddsReferenceNumber) {
         onMetadataChange("ddsReferenceNumber", extracted.ddsReferenceNumber);
+      }
+      if (extracted.requiredDocuments) {
+        onMetadataChange("requiredDocuments", extracted.requiredDocuments);
+      }
+
+      // Auto-popula os lotes extraídos da tabela do contrato (ex: FAF-7880, FAF-7981)
+      if (extracted.lots.length > 0 && onApplyExtractedLots) {
+        const draftLots: DraftLotItem[] = extracted.lots.map((extLot) => {
+          const normProducer = (extLot.producerHint || "").toLowerCase().trim();
+          const normFarm = (extLot.farmHint || "").toLowerCase().trim();
+
+          // Tenta localizar talhões correspondentes na base mestra
+          const matchedMasterPlots =
+            normProducer || normFarm
+              ? plotMasterList.filter((mp) => {
+                  const pProd = (mp.producer || "").toLowerCase();
+                  const pFarm = (mp.farm || "").toLowerCase();
+                  return (
+                    (normProducer.length >= 4 && pProd.includes(normProducer)) ||
+                    (normFarm.length >= 4 && pFarm.includes(normFarm))
+                  );
+                })
+              : [];
+
+          const plots =
+            matchedMasterPlots.length > 0
+              ? matchedMasterPlots.slice(0, 12).map((mp) => ({
+                  plotId: mp.plotId,
+                  producer: mp.producer,
+                  supplier: mp.supplier || mp.producer,
+                  farm: mp.farm,
+                  hectares: Number(mp.hectares) || 0,
+                }))
+              : [
+                  {
+                    plotId: "",
+                    producer: extLot.producerHint || "",
+                    supplier: extLot.producerHint || "",
+                    farm: extLot.farmHint || "",
+                    hectares: 0,
+                  },
+                ];
+
+          return {
+            lotNumber: extLot.lotNumber,
+            region: extLot.region === "GERAL" ? "" : extLot.region,
+            plots,
+            isCollapsed: false,
+            finalClient: extLot.finalClient,
+            traceability: extLot.traceability,
+            packKg: extLot.packKg,
+            bags: extLot.bags,
+            poRef: extLot.poRef,
+          };
+        });
+        onApplyExtractedLots(draftLots);
+      }
+
+      const summaryParts: string[] = [];
+      if (extracted.contractCode) summaryParts.push(extracted.contractCode);
+      if (extracted.clientName) summaryParts.push(extracted.clientName);
+      if (extracted.lots.length > 0) {
+        summaryParts.push(
+          `${extracted.lots.length} ${tr("lote(s)", "lot(s)")} (${extracted.lots.map((l) => l.lotNumber).join(", ")})`
+        );
+      }
+      if (extracted.totalBags) summaryParts.push(`${extracted.totalBags} ${tr("sacas", "bags")}`);
+      if (extracted.incoterm || extracted.portOfOrigin || extracted.destinationPort) {
+        summaryParts.push(
+          [extracted.incoterm, extracted.portOfOrigin, extracted.destinationPort ? `→ ${extracted.destinationPort}` : ""]
+            .filter(Boolean)
+            .join(" ")
+        );
       }
 
       setPdfFeedback(
-        extracted.extractedFields.length > 0
-          ? tr(
-              `PDF anexado (${file.name}). ${extracted.extractedFields.length} campo(s) preenchido(s) automaticamente — revise abaixo.`,
-              `PDF attached (${file.name}). ${extracted.extractedFields.length} field(s) auto-filled — review below.`
-            )
+        summaryParts.length > 0
+          ? `${tr("Leitura inteligente concluída:", "Smart PDF extraction complete:")} ${summaryParts.join(" · ")}`
           : tr(
-              `PDF anexado (${file.name}). Preencha ou revise os dados do contrato abaixo.`,
-              `PDF attached (${file.name}). Fill or review the contract details below.`
+              `PDF anexado (${file.name}). Nenhum texto estruturado detectado — preencha os campos abaixo.`,
+              `PDF attached (${file.name}). No structured text detected — fill in the fields below.`
             )
       );
     } catch {
@@ -126,6 +221,8 @@ export function ContractForm({
           `PDF attached (${file.name}). Fill in the contract fields below.`
         )
       );
+    } finally {
+      setIsParsingPdf(false);
     }
   };
   const isContractCodeDuplicate =
@@ -233,7 +330,11 @@ export function ContractForm({
               cursor: "pointer",
             }}
           >
-            <span>📎 {officialPdfFile || metadata.officialContractName ? tr("Trocar PDF", "Replace PDF") : tr("Anexar Contrato PDF", "Attach Contract PDF")}</span>
+            <span>
+              {isParsingPdf
+                ? `⏳ ${tr("Lendo PDF...", "Reading PDF...")}`
+                : `📎 ${officialPdfFile || metadata.officialContractName ? tr("Trocar PDF", "Replace PDF") : tr("Anexar & Ler Contrato PDF", "Attach & Read Contract PDF")}`}
+            </span>
             <input
               type="file"
               accept=".pdf,application/pdf"
@@ -266,6 +367,57 @@ export function ContractForm({
             gap: "12px",
           }}
         >
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Cliente Final (Torrefação)", "Final Client (Roastery)")}
+            </small>
+            <input
+              type="text"
+              value={metadata.finalClient || ""}
+              onChange={(e) => onMetadataChange("finalClient", e.target.value)}
+              placeholder="Ex: MERON Roastery & Coffee Lab"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Data do Contrato", "Contract Date")}
+            </small>
+            <input
+              type="date"
+              value={metadata.contractDate || ""}
+              onChange={(e) => onMetadataChange("contractDate", e.target.value)}
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Incoterm", "Incoterm")}
+            </small>
+            <input
+              type="text"
+              value={metadata.incoterm || ""}
+              onChange={(e) => onMetadataChange("incoterm", e.target.value.toUpperCase())}
+              placeholder="Ex: FOB"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
+          <label>
+            <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
+              {tr("Porto de Origem", "Port of Origin")}
+            </small>
+            <input
+              type="text"
+              value={metadata.portOfOrigin || ""}
+              onChange={(e) => onMetadataChange("portOfOrigin", e.target.value)}
+              placeholder="Ex: Santos"
+              style={{ width: "100%", padding: "8px 10px", borderRadius: "8px", border: "1px solid rgba(148,163,184,0.25)", background: "rgba(15,23,42,0.7)", color: "#e2e8f0", fontSize: "12.5px" }}
+            />
+          </label>
+
           <label>
             <small style={{ display: "block", marginBottom: "4px", color: "#94a3b8", fontSize: "11px" }}>
               {tr("Safra / Colheita", "Crop Year")}

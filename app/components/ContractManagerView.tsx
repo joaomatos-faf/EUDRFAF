@@ -278,6 +278,7 @@ export function ContractManagerView({
             onClientNameChange={setClientName}
             onMetadataChange={updateMetadataField}
             onOfficialPdfChange={setOfficialPdfFile}
+            onApplyExtractedLots={resetLots}
             onSave={handleSave}
             onCancel={handleCancelEdit}
             onAddLot={handleAddLot}

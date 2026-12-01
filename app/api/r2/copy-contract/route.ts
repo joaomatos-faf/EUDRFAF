@@ -26,6 +26,11 @@ interface IncomingLotInput {
   lotNumber?: string;
   region?: string;
   plots?: Array<string | IncomingPlotInput>;
+  finalClient?: string;
+  traceability?: string;
+  packKg?: number | string;
+  bags?: number | string;
+  poRef?: string;
 }
 
 async function resolveRealPlotGeojson(
@@ -129,6 +134,11 @@ async function processContractLots(
       lotNumber: cleanLot,
       region: cleanRegion,
       plots: processedPlots,
+      finalClient: typeof lot.finalClient === "string" && lot.finalClient.trim() ? lot.finalClient.trim().slice(0, 120) : undefined,
+      traceability: typeof lot.traceability === "string" && lot.traceability.trim() ? lot.traceability.trim().slice(0, 300) : undefined,
+      packKg: Number(lot.packKg) > 0 ? Number(lot.packKg) : undefined,
+      bags: Number(lot.bags) > 0 ? Number(lot.bags) : undefined,
+      poRef: typeof lot.poRef === "string" && lot.poRef.trim() ? lot.poRef.trim().slice(0, 80) : undefined,
     });
   }
 
@@ -153,13 +163,19 @@ function extractContractMetadata(body: IncomingContractBody): ContractMetadata {
   return {
     officialContractKey: cleanStr(body.officialContractKey, 300),
     officialContractName: cleanStr(body.officialContractName, 180),
+    contractDate: cleanStr(body.contractDate, 30),
     harvestYear: cleanStr(body.harvestYear, 30),
     totalBags: cleanNum(body.totalBags),
     netWeightKg: cleanNum(body.netWeightKg),
     ncmCode: cleanStr(body.ncmCode, 30),
+    incoterm: cleanStr(body.incoterm, 20),
+    portOfOrigin: cleanStr(body.portOfOrigin, 100),
     destinationPort: cleanStr(body.destinationPort, 100),
+    consignee: cleanStr(body.consignee, 140),
+    finalClient: cleanStr(body.finalClient, 140),
     ddsReferenceNumber: cleanStr(body.ddsReferenceNumber, 60),
     shipmentDate: cleanStr(body.shipmentDate, 30),
+    requiredDocuments: cleanStr(body.requiredDocuments, 400),
     notes: cleanStr(body.notes, 600),
   };
 }

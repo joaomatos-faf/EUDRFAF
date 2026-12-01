@@ -13,18 +13,29 @@ export interface ContractLotItem {
   lotNumber: string;
   region: string;
   plots: ContractPlotItem[];
+  finalClient?: string;
+  traceability?: string;
+  packKg?: number;
+  bags?: number;
+  poRef?: string;
 }
 
 export interface ContractMetadata {
   officialContractKey?: string;
   officialContractName?: string;
+  contractDate?: string;
   harvestYear?: string;
   totalBags?: number;
   netWeightKg?: number;
   ncmCode?: string;
+  incoterm?: string;
+  portOfOrigin?: string;
   destinationPort?: string;
+  consignee?: string;
+  finalClient?: string;
   ddsReferenceNumber?: string;
   shipmentDate?: string;
+  requiredDocuments?: string;
   notes?: string;
 }
 

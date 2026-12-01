@@ -1071,6 +1071,20 @@ export function ClientPortalModal({
                                   }}
                                 >
                                   <div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("CLIENTE FINAL", "FINAL CLIENT")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.finalClient || details?.clientName || "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("DATA DO CONTRATO", "CONTRACT DATE")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.contractDate || "—"}</div>
+                                  </div>
+                                  <div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("INCOTERM / ROTA", "INCOTERM / ROUTE")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>
+                                      {[details?.incoterm, details?.portOfOrigin, details?.destinationPort ? `→ ${details.destinationPort}` : ""].filter(Boolean).join(" ") || "—"}
+                                    </div>
+                                  </div>
+                                  <div>
                                     <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("SAFRA", "CROP YEAR")}</div>
                                     <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.harvestYear || "—"}</div>
                                   </div>
@@ -1087,10 +1101,6 @@ export function ClientPortalModal({
                                     <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.ncmCode || "0901.11.10"}</div>
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("PORTO / DESTINO", "DESTINATION")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.destinationPort || "—"}</div>
-                                  </div>
-                                  <div>
                                     <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("EMBARQUE", "SHIPMENT")}</div>
                                     <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.shipmentDate || "—"}</div>
                                   </div>
@@ -1098,6 +1108,12 @@ export function ClientPortalModal({
                                     <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("PROTOCOLO DDS TRACES", "TRACES DDS REF.")}</div>
                                     <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--status-success)" }}>{details?.ddsReferenceNumber || "—"}</div>
                                   </div>
+                                  {details?.requiredDocuments && (
+                                    <div style={{ gridColumn: "1 / -1" }}>
+                                      <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("DOCUMENTOS DE EMBARQUE", "SHIPPING DOCUMENTS")}</div>
+                                      <div style={{ fontSize: "12.5px", fontWeight: 600, color: "var(--text-secondary)", marginTop: "2px" }}>{details.requiredDocuments}</div>
+                                    </div>
+                                  )}
                                 </div>
 
                                 {/* Lotes e Talhões detalhados */}
@@ -1113,9 +1129,17 @@ export function ClientPortalModal({
                                           padding: "12px 14px",
                                         }}
                                       >
-                                        <div style={{ fontWeight: 800, fontSize: "13px", color: "var(--text-primary)", marginBottom: "8px" }}>
-                                          📦 {tr("Lote", "Lot")}: {lot.lotNumber} · {tr("Região", "Region")}: {lot.region} ({lot.plots.length} {tr("talhão(ões)", "plot(s)")})
+                                        <div style={{ fontWeight: 800, fontSize: "13px", color: "var(--text-primary)", marginBottom: lot.traceability ? "4px" : "8px" }}>
+                                          📦 {tr("Lote", "Lot")}: {lot.lotNumber} · {tr("Região", "Region")}: {lot.region}
+                                          {lot.bags ? ` · ${lot.bags} ${tr("sacas", "bags")} (${lot.packKg || 60} kg)` : ""}
+                                          {" "}({lot.plots.length} {tr("talhão(ões)", "plot(s)")})
                                         </div>
+                                        {lot.traceability && (
+                                          <div style={{ fontSize: "12px", color: "var(--text-secondary)", marginBottom: "8px" }}>
+                                            🌱 {tr("Rastreabilidade:", "Traceability:")} {lot.traceability}
+                                            {lot.finalClient ? ` · ${tr("Cliente Final:", "Final Client:")} ${lot.finalClient}` : ""}
+                                          </div>
+                                        )}
                                         <div style={{ display: "grid", gap: "6px" }}>
                                           {lot.plots.map((plot) => (
                                             <div

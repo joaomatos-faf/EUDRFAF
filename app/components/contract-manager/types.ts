@@ -13,6 +13,11 @@ export interface DraftLotItem {
   region: string;
   plots: DraftPlotItem[];
   isCollapsed?: boolean;
+  finalClient?: string;
+  traceability?: string;
+  packKg?: number;
+  bags?: number;
+  poRef?: string;
 }
 
 export interface ContractManagerViewProps {

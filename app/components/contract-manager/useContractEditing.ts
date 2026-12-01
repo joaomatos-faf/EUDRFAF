@@ -4,13 +4,19 @@ import type { ContractMetadata, ContractRecord } from "@/app/lib/contractStore";
 const EMPTY_METADATA: ContractMetadata = {
   officialContractKey: "",
   officialContractName: "",
+  contractDate: "",
   harvestYear: "",
   totalBags: undefined,
   netWeightKg: undefined,
   ncmCode: "0901.11.10",
+  incoterm: "",
+  portOfOrigin: "",
   destinationPort: "",
+  consignee: "",
+  finalClient: "",
   ddsReferenceNumber: "",
   shipmentDate: "",
+  requiredDocuments: "",
   notes: "",
 };
 
@@ -40,13 +46,19 @@ export function useContractEditing() {
     setMetadata({
       officialContractKey: c.officialContractKey || "",
       officialContractName: c.officialContractName || "",
+      contractDate: c.contractDate || "",
       harvestYear: c.harvestYear || "",
       totalBags: c.totalBags,
       netWeightKg: c.netWeightKg,
       ncmCode: c.ncmCode || "0901.11.10",
+      incoterm: c.incoterm || "",
+      portOfOrigin: c.portOfOrigin || "",
       destinationPort: c.destinationPort || "",
+      consignee: c.consignee || "",
+      finalClient: c.finalClient || "",
       ddsReferenceNumber: c.ddsReferenceNumber || "",
       shipmentDate: c.shipmentDate || "",
+      requiredDocuments: c.requiredDocuments || "",
       notes: c.notes || "",
     });
   };
