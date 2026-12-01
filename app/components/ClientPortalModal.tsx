@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useMemo } from "react";
-import { useTranslation } from "../hooks/useTranslation";
+import { useTranslation, getSubdomainUrl, isInternalNavHost } from "../hooks/useTranslation";
 import { ServerStorageExplorer } from "./ServerStorageExplorer";
 import { ThemeToggle } from "./ThemeToggle";
 import type { ContractRecord } from "@/app/lib/contractStore";
@@ -48,7 +48,7 @@ export function ClientPortalModal({
   userName = "",
   onLogout,
 }: ClientPortalModalProps) {
-  const { tr } = useTranslation();
+  const { locale, tr } = useTranslation();
   const [currentPortalTab, setCurrentPortalTab] = useState<"contracts" | "server-files">("contracts");
   const [plots, setPlots] = useState<PublishedPlotRecord[]>([]);
   const [contractRecords, setContractRecords] = useState<ContractRecord[]>([]);
@@ -242,13 +242,14 @@ export function ClientPortalModal({
 
   const handleHomeClick = (e: React.MouseEvent) => {
     if (typeof window !== "undefined") {
-      const host = window.location.hostname.toLowerCase();
-      if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".workers.dev")) {
+      if (isInternalNavHost(window.location.hostname)) {
         e.preventDefault();
         onClose?.();
       }
     }
   };
+
+  const homeUrl = getSubdomainUrl("https://fafeu.online", locale);
 
   return (
     <div
@@ -282,7 +283,7 @@ export function ClientPortalModal({
         }}
       >
         <a
-          href="https://fafeu.online"
+          href={homeUrl}
           onClick={handleHomeClick}
           style={{ display: "flex", alignItems: "center", gap: "12px", textDecoration: "none", cursor: "pointer" }}
         >
@@ -323,7 +324,7 @@ export function ClientPortalModal({
           </span>
 
           <a
-            href="https://fafeu.online"
+            href={homeUrl}
             onClick={handleHomeClick}
             style={{
               background: "var(--brand-crimson)",

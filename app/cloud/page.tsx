@@ -725,7 +725,7 @@ export default function CloudStoragePage() {
           </span>
 
           <a
-            href="https://fafeu.online"
+            href={getSubdomainUrl("https://fafeu.online", locale)}
             style={{
               background: "var(--brand-crimson)",
               color: "#ffffff",
