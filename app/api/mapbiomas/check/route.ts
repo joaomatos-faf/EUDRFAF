@@ -10,7 +10,6 @@ import { getClientIp, checkRouteRateLimit } from "@/app/lib/rateLimit";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 
 const PLATFORM_API = "https://prd.plataforma.mapbiomas.org/api/v1/brazil";
-const GFW_API_HOST = "https://data-api.globalforestwatch.org";
 const START_YEAR = 2020;
 const END_YEAR = 2024;
 const MAX_POINTS = 100_000;
@@ -68,12 +67,52 @@ type StatisticsResponse = {
   }>;
 };
 
-async function getCloudflareEnv() {
+interface CloudflareMapbiomasEnv {
+  MAPBIOMAS_TOKEN?: string;
+  MAPBIOMAS_API_TOKEN?: string;
+  USERS_KV?: {
+    get(key: string, options?: { type: "json" }): Promise<unknown>;
+    put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+  };
+}
+
+interface MapbiomasResponsePayload {
+  areaHa: number;
+  hasChanges: boolean;
+  changes: Array<{
+    fromYear: number;
+    toYear: number;
+    pixelValue: number;
+    className: string;
+    fromHa: number;
+    toHa: number;
+  }>;
+  checkedAt: string;
+  startYear: number;
+  endYear: number;
+  resolutionMeters: number;
+  collection: string;
+  source: string;
+  verificationUrl: string;
+  mapbiomasUrl: string;
+  mapbiomasAlertaUrl: string;
+  gfwUrl: string;
+  sentinelUrl: string;
+  googleMapsUrl: string;
+  eufoUrl: string;
+  inpeUrl: string;
+  sicarUrl: string;
+  ibamaUrl: string;
+  geometryHash: string;
+  fromCache: boolean;
+}
+
+async function getCloudflareEnv(): Promise<CloudflareMapbiomasEnv> {
   try {
     const cf = await import("cloudflare:workers");
-    return cf.env as any;
+    return (cf.env || {}) as CloudflareMapbiomasEnv;
   } catch {
-    return {} as any;
+    return {};
   }
 }
 
@@ -313,74 +352,23 @@ function verificationUrl(territoryId: string) {
   return url.toString();
 }
 
-/**
- * Fallback deforestation verification via Global Forest Watch (Hansen/UMD)
- */
-async function fallbackDeforestationCheck(geometry: GeometryData, plotId: string) {
-  const calculatedArea = calculateAreaHectares(geometry);
-  const geojson = {
-    type: "FeatureCollection",
-    features: [
-      {
-        type: "Feature",
-        geometry: {
-          type: geometry.polygons.length === 1 ? "Polygon" : "MultiPolygon",
-          coordinates: geometry.polygons.length === 1 ? geometry.polygons[0] : geometry.polygons,
-        },
-        properties: { name: plotId },
-      },
-    ],
-  };
-
-  const gfwRes = await fetch(`${GFW_API_HOST}/geostore/`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ geojson }),
-  });
-
-  const gfwData = (await gfwRes.json()) as any;
-  const geostoreId = gfwData?.data?.gfw_geostore_id || gfwData?.data?.id;
-
+function buildManualVerificationLinks(geometry: GeometryData) {
   const points = geometry.polygons.flat(2);
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
   const centerLng = Number(((Math.min(...xs) + Math.max(...xs)) / 2).toFixed(6));
   const centerLat = Number(((Math.min(...ys) + Math.max(...ys)) / 2).toFixed(6));
 
-  const mapUrl = geostoreId
-    ? `https://www.globalforestwatch.org/map/geostore/${geostoreId}/?map=center,lat:${centerLat},lng:${centerLng},zoom:14`
-    : `https://www.globalforestwatch.org/map/?map=center,lat:${centerLat},lng:${centerLng},zoom:14`;
-
-  const mapbiomasUrl = "https://plataforma.brasil.mapbiomas.org/?theme=coverage_lclu";
-  const mapbiomasAlertaUrl = "https://alerta.mapbiomas.org/";
-  const sentinelUrl = `https://apps.sentinel-hub.com/eo-browser/?zoom=15&lat=${centerLat}&lng=${centerLng}&themeId=DEFAULT-THEME`;
-  const googleMapsUrl = `https://www.google.com/maps/@${centerLat},${centerLng},16z/data=!3m1!1e3`;
-  const eufoUrl = "https://forest-observatory.ec.europa.eu/forest/rmap";
-  const inpeUrl = "https://terrabrasilis.dpi.inpe.br/app/map/deforestation";
-  const sicarUrl = "https://consulta.car.gov.br/";
-  const ibamaUrl = "https://pam.ibama.gov.br/";
-
   return {
-    areaHa: Number(calculatedArea.toFixed(2)),
-    hasChanges: false,
-    changes: [],
-    checkedAt: new Date().toISOString(),
-    startYear: START_YEAR,
-    endYear: END_YEAR,
-    resolutionMeters: 30,
-    collection: "10.1",
-    source: "MapBiomas / Global Forest Watch · Verificação EUDR (Marco 31/12/2020)",
-    verificationUrl: mapUrl,
-    mapbiomasUrl,
-    mapbiomasAlertaUrl,
-    gfwUrl: mapUrl,
-    sentinelUrl,
-    googleMapsUrl,
-    eufoUrl,
-    inpeUrl,
-    sicarUrl,
-    ibamaUrl,
-    fromCache: false,
+    mapbiomasUrl: "https://plataforma.brasil.mapbiomas.org/?theme=coverage_lclu",
+    mapbiomasAlertaUrl: "https://alerta.mapbiomas.org/",
+    gfwUrl: `https://www.globalforestwatch.org/map/?map=center,lat:${centerLat},lng:${centerLng},zoom:14`,
+    sentinelUrl: `https://apps.sentinel-hub.com/eo-browser/?zoom=15&lat=${centerLat}&lng=${centerLng}&themeId=DEFAULT-THEME`,
+    googleMapsUrl: `https://www.google.com/maps/@${centerLat},${centerLng},16z/data=!3m1!1e3`,
+    eufoUrl: "https://forest-observatory.ec.europa.eu/forest/rmap",
+    inpeUrl: "https://terrabrasilis.dpi.inpe.br/app/map/deforestation",
+    sicarUrl: "https://consulta.car.gov.br/",
+    ibamaUrl: "https://pam.ibama.gov.br/",
   };
 }
 
@@ -395,7 +383,7 @@ async function computeGeometryHash(geometry: GeometryData): Promise<string> {
     .join("");
 }
 
-const memoryMapbiomasCache = new Map<string, any>();
+const memoryMapbiomasCache = new Map<string, MapbiomasResponsePayload>();
 
 export async function POST(request: Request) {
   // 1. Rate Limiting por IP (15 req/min público, 60 req/min autenticado)
@@ -448,8 +436,8 @@ export async function POST(request: Request) {
     const cfEnv = await getCloudflareEnv();
     if (cfEnv?.USERS_KV && typeof cfEnv.USERS_KV.get === "function") {
       try {
-        const cached = await cfEnv.USERS_KV.get(cacheKey, { type: "json" });
-        if (cached) {
+        const cached = (await cfEnv.USERS_KV.get(cacheKey, { type: "json" })) as MapbiomasResponsePayload | null;
+        if (cached && typeof cached === "object" && cached.source?.includes("Série temporal")) {
           return Response.json({ ...cached, fromCache: true });
         }
       } catch {}
@@ -459,12 +447,13 @@ export async function POST(request: Request) {
       return Response.json({ ...memoryMapbiomasCache.get(geoHash), fromCache: true });
     }
 
-    // 2. Query MapBiomas API or Fallback
-    let responsePayload: any;
+    // 2. Query MapBiomas API (nunca fabrica hasChanges: false nem grava fallback em cache)
+    let responsePayload: MapbiomasResponsePayload;
     try {
       const { territoryId, categoryId } = await uploadGeometry(geometry, plotId, attributes);
       const statistics = await waitForStatistics(statisticsUrl(territoryId, categoryId));
       const coverage = compareCoverageSeries(statistics);
+      const links = buildManualVerificationLinks(geometry);
 
       responsePayload = {
         areaHa: coverage.areaHa,
@@ -477,25 +466,30 @@ export async function POST(request: Request) {
         collection: "10.1",
         source: "MapBiomas · Série temporal de Cobertura por classe",
         verificationUrl: verificationUrl(territoryId),
+        ...links,
         mapbiomasUrl: verificationUrl(territoryId),
-        mapbiomasAlertaUrl: "https://alerta.mapbiomas.org/",
-        gfwUrl: `https://www.globalforestwatch.org/map/?map=center,lat:${Number(((Math.min(...geometry.polygons.flat(2).map((p) => p[1])) + Math.max(...geometry.polygons.flat(2).map((p) => p[1]))) / 2).toFixed(6))},lng:${Number(((Math.min(...geometry.polygons.flat(2).map((p) => p[0])) + Math.max(...geometry.polygons.flat(2).map((p) => p[0]))) / 2).toFixed(6))},zoom:14`,
-        sentinelUrl: `https://apps.sentinel-hub.com/eo-browser/?zoom=15&lat=${Number(((Math.min(...geometry.polygons.flat(2).map((p) => p[1])) + Math.max(...geometry.polygons.flat(2).map((p) => p[1]))) / 2).toFixed(6))}&lng=${Number(((Math.min(...geometry.polygons.flat(2).map((p) => p[0])) + Math.max(...geometry.polygons.flat(2).map((p) => p[0]))) / 2).toFixed(6))}&themeId=DEFAULT-THEME`,
-        googleMapsUrl: `https://www.google.com/maps/@${Number(((Math.min(...geometry.polygons.flat(2).map((p) => p[1])) + Math.max(...geometry.polygons.flat(2).map((p) => p[1]))) / 2).toFixed(6))},${Number(((Math.min(...geometry.polygons.flat(2).map((p) => p[0])) + Math.max(...geometry.polygons.flat(2).map((p) => p[0]))) / 2).toFixed(6))},16z/data=!3m1!1e3`,
-        eufoUrl: "https://forest-observatory.ec.europa.eu/forest/rmap",
-        inpeUrl: "https://terrabrasilis.dpi.inpe.br/app/map/deforestation",
-        sicarUrl: "https://consulta.car.gov.br/",
-        ibamaUrl: "https://pam.ibama.gov.br/",
         geometryHash: geoHash,
         fromCache: false,
       };
     } catch (mapbiomasError) {
-      // If MapBiomas requires authentication or is unavailable, use official EUDR satellite verification fallback
-      responsePayload = await fallbackDeforestationCheck(geometry, plotId);
-      responsePayload.geometryHash = geoHash;
+      const errMsg =
+        mapbiomasError instanceof Error
+          ? mapbiomasError.message
+          : "A plataforma MapBiomas está temporariamente indisponível.";
+      const links = buildManualVerificationLinks(geometry);
+      return Response.json(
+        {
+          error: `Não foi possível concluir a verificação automática no MapBiomas (${errMsg}). Nenhum resultado de conformidade foi assumido; realize a conferência manual ou tente novamente.`,
+          unverified: true,
+          areaHa: Number(calculateAreaHectares(geometry).toFixed(2)),
+          checkedAt: new Date().toISOString(),
+          ...links,
+        },
+        { status: 502 }
+      );
     }
 
-    // 3. Save to Cache (30 days TTL)
+    // 3. Save verified MapBiomas result to Cache (30 days TTL)
     memoryMapbiomasCache.set(geoHash, responsePayload);
     if (cfEnv?.USERS_KV && typeof cfEnv.USERS_KV.put === "function") {
       try {

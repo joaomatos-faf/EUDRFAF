@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { hashPassword } from "../lib/eudr";
 import { recordAuditLog } from "../lib/auditLogger";
 import type { UserProfile } from "../lib/types";
 import { useTranslation } from "./useTranslation";
@@ -37,12 +36,15 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
   const [editNewPassInput, setEditNewPassInput] = useState("");
   const [editingCurrentPassInput, setEditingCurrentPassInput] = useState("");
 
-  const saveUsers = async (updated: Record<string, UserProfile>) => {
+  const saveUsers = async (
+    updated: Record<string, UserProfile & { previousUsername?: string }>
+  ) => {
     setUsersMap(updated);
     try {
       await fetch("/api/users", {
         method: "POST",
         headers: { "content-type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({ users: updated }),
       });
     } catch {}
@@ -50,7 +52,7 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
 
   const loadUsersList = async () => {
     try {
-      const res = await fetch("/api/users");
+      const res = await fetch("/api/users", { credentials: "include" });
       if (res.ok) {
         const data = await res.json();
         if (data?.users && typeof data.users === "object") {
@@ -61,8 +63,20 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
   };
 
   useEffect(() => {
-    loadUsersList();
-  }, []);
+    if (isAuthenticated !== true || loggedUserRole !== "admin") return;
+    let active = true;
+    fetch("/api/users", { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data?.users && typeof data.users === "object") {
+          setUsersMap(data.users);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isAuthenticated, loggedUserRole]);
 
   useEffect(() => {
     const checkServerSession = async () => {
@@ -86,7 +100,17 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
             return;
           }
         }
-      } catch {}
+        // Sessão ausente ou expirada no servidor: limpa cache local para evitar estado inconsistente
+        sessionStorage.removeItem("faf_eudr_auth");
+        sessionStorage.removeItem("faf_eudr_user_name");
+        sessionStorage.removeItem("faf_eudr_user_key");
+        sessionStorage.removeItem("faf_eudr_user_role");
+        sessionStorage.removeItem("faf_eudr_client_name");
+        setIsAuthenticated(false);
+        return;
+      } catch {
+        // Fallback offline apenas em caso de erro de rede
+      }
 
       const auth = sessionStorage.getItem("faf_eudr_auth");
       if (auth === "true") {
@@ -182,11 +206,10 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
       setAdminErrorMsg(tr("Preencha Usuário, Nome/Sobrenome e Senha.", "Fill in Username, Full Name and Password."));
       return;
     }
-    const hashed = await hashPassword(newAdminPass.trim());
     const updated = {
       ...usersMap,
       [cleanUser]: {
-        pass: hashed,
+        pass: newAdminPass.trim(),
         fullName: cleanName,
         role: newAdminRole,
         clientName: newAdminRole === "client" ? newAdminClientName.trim() || cleanName : undefined,
@@ -258,21 +281,21 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
     const profile = usersMap[oldUserKey];
     if (!profile) return;
 
-    let newHash = profile.pass;
-    if (editNewPassInput.trim()) {
-      newHash = await hashPassword(editNewPassInput.trim());
-    }
+    const newPass = editNewPassInput.trim() || "";
 
-    const updated = { ...usersMap };
+    const updated: Record<string, UserProfile & { previousUsername?: string }> = { ...usersMap };
     if (newCleanUser !== oldUserKey) {
       delete updated[oldUserKey];
     }
 
     updated[newCleanUser] = {
-      pass: newHash,
+      pass: newPass,
       fullName: cleanName,
       role: editRoleInput,
       clientName: editRoleInput === "client" ? editClientNameInput.trim() || cleanName : undefined,
+      ...(newCleanUser !== oldUserKey && !editNewPassInput.trim()
+        ? { previousUsername: oldUserKey }
+        : {}),
     };
 
     await saveUsers(updated);
@@ -317,11 +340,10 @@ export function useUserManagement(onUserLoggedIn?: (fullName: string) => void) {
       return;
     }
 
-    const hashedNew = await hashPassword(editNewPassInput.trim());
     const fullName = profile.fullName || userKey;
     const role = profile.role || "user";
     const clientName = profile.clientName;
-    const updated = { ...usersMap, [userKey]: { pass: hashedNew, fullName, role, clientName } };
+    const updated = { ...usersMap, [userKey]: { pass: editNewPassInput.trim(), fullName, role, clientName } };
     await saveUsers(updated);
 
     recordAuditLog(userKey, fullName, "PASSWORD_CHANGED", "USUARIOS", `Usuário @${userKey} alterou sua senha.`);

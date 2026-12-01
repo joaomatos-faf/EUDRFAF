@@ -14,10 +14,10 @@ export interface PublishedPlotRecord {
   publishedBy: string;
   geojsonKey: string;
   clientName?: string;
-  geometry?: any;
+  geometry?: unknown;
 }
 
-import { getContracts, loadContractsFromR2 } from "./contractStore";
+import { getContracts } from "./contractStore";
 import { getObjectFromR2, uploadToR2, listR2Objects } from "./r2";
 
 const PUBLISHED_R2_INDEX_KEY = "contratos_clientes/published_plots_index.json";
@@ -152,18 +152,12 @@ export async function getAllCloudR2Plots(contractId?: string, clientName?: strin
 
   let result = Array.from(allPlotsMap.values());
 
-  // Filtro por Cliente
+  // Filtro por Cliente (correspondência exata para isolamento multi-tenant)
   if (clientName && clientName.trim() !== "") {
     const targetClient = clientName.toLowerCase().trim();
     result = result.filter((p) => {
       const pClient = (p.clientName || "").toLowerCase().trim();
-      const pProducer = (p.producer || "").toLowerCase().trim();
-      const pSupplier = (p.supplier || "").toLowerCase().trim();
-      return (
-        (pClient && (pClient.includes(targetClient) || targetClient.includes(pClient))) ||
-        (pProducer && (pProducer.includes(targetClient) || targetClient.includes(pProducer))) ||
-        (pSupplier && (pSupplier.includes(targetClient) || targetClient.includes(pSupplier)))
-      );
+      return Boolean(pClient) && pClient === targetClient;
     });
   }
 
@@ -216,13 +210,7 @@ export function getPublishedPlots(contractId?: string, clientName?: string): Pub
     const targetClient = clientName.toLowerCase().trim();
     result = result.filter((p) => {
       const pClient = (p.clientName || "").toLowerCase().trim();
-      const pProducer = (p.producer || "").toLowerCase().trim();
-      const pSupplier = (p.supplier || "").toLowerCase().trim();
-      return (
-        (pClient && (pClient.includes(targetClient) || targetClient.includes(pClient))) ||
-        (pProducer && (pProducer.includes(targetClient) || targetClient.includes(pProducer))) ||
-        (pSupplier && (pSupplier.includes(targetClient) || targetClient.includes(pSupplier)))
-      );
+      return Boolean(pClient) && pClient === targetClient;
     });
   }
 
@@ -232,12 +220,13 @@ export function getPublishedPlots(contractId?: string, clientName?: string): Pub
   return result.filter((p) => p.contractId.toLowerCase() === contractId.toLowerCase());
 }
 
-export function addPublishedPlot(record: PublishedPlotRecord) {
+export async function addPublishedPlot(record: PublishedPlotRecord): Promise<boolean> {
+  await loadPublishedPlotsFromR2();
   const existingIdx = memoryPublishedStore.findIndex((p) => p.plotId === record.plotId && p.contractId === record.contractId);
   if (existingIdx >= 0) {
     memoryPublishedStore[existingIdx] = record;
   } else {
     memoryPublishedStore.unshift(record);
   }
-  savePublishedPlotsToR2().catch(() => {});
+  return savePublishedPlotsToR2();
 }

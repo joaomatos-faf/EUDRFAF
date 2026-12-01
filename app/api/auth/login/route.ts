@@ -1,33 +1,48 @@
 import { checkPasswordMatch, createSessionToken, SESSION_COOKIE_NAME } from "@/app/lib/auth";
 import { DEFAULT_USERS_DATA, type UserProfile } from "@/app/lib/defaultUsers";
+import { checkRouteRateLimit, getClientIp } from "@/app/lib/rateLimit";
 
-async function getCloudflareEnv() {
-  try {
-    const cf = await import("cloudflare:workers");
-    return cf.env as any;
-  } catch {
-    return {} as any;
-  }
+interface CloudflareAuthEnv {
+  USERS_DATA_JSON?: string;
+  USERS_KV?: {
+    get(key: string, options?: { type: "json" }): Promise<unknown>;
+  };
 }
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
-export async function OPTIONS() {
-  return new Response(null, { status: 204, headers: corsHeaders });
+async function getCloudflareEnv(): Promise<CloudflareAuthEnv> {
+  try {
+    const cf = await import("cloudflare:workers");
+    return (cf.env || {}) as CloudflareAuthEnv;
+  } catch {
+    return {};
+  }
 }
 
 export async function POST(request: Request) {
   try {
+    // 1. Proteção contra força bruta / credential stuffing (10 tentativas por minuto por IP)
+    const clientIp = getClientIp(request);
+    const rateLimit = checkRouteRateLimit("auth_login", clientIp, 10, 60_000);
+    if (!rateLimit.allowed) {
+      return Response.json(
+        { error: `Muitas tentativas de login. Aguarde ${rateLimit.retryAfter} segundos.` },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(rateLimit.retryAfter),
+            "X-RateLimit-Limit": String(rateLimit.limit),
+            "X-RateLimit-Remaining": "0",
+          },
+        }
+      );
+    }
+
     const body = (await request.json()) as { username?: string; password?: string };
     const username = (body?.username || "").trim().toLowerCase();
     const password = body?.password || "";
 
     if (!username || !password) {
-      return Response.json({ error: "Informe usuário e senha." }, { status: 400, headers: corsHeaders });
+      return Response.json({ error: "Informe usuário e senha." }, { status: 400 });
     }
 
     // Load users from environment variables and Cloudflare KV (ZERO credentials in git code)
@@ -55,14 +70,14 @@ export async function POST(request: Request) {
 
     const profile = users[username];
     if (!profile) {
-      return Response.json({ error: "Usuário ou senha incorretos." }, { status: 401, headers: corsHeaders });
+      return Response.json({ error: "Usuário ou senha incorretos." }, { status: 401 });
     }
 
     const storedPass = typeof profile === "string" ? profile : (profile.pass || "");
     const isMatch = await checkPasswordMatch(password, storedPass);
 
     if (!isMatch) {
-      return Response.json({ error: "Usuário ou senha incorretos." }, { status: 401, headers: corsHeaders });
+      return Response.json({ error: "Usuário ou senha incorretos." }, { status: 401 });
     }
 
     const fullName = typeof profile === "string" ? username.toUpperCase() : (profile.fullName || username.toUpperCase());
@@ -86,13 +101,12 @@ export async function POST(request: Request) {
       },
       {
         headers: {
-          ...corsHeaders,
           "Set-Cookie": cookieHeader,
         },
       }
     );
   } catch (error) {
     const message = error instanceof Error ? error.message : "Erro ao processar login.";
-    return Response.json({ error: message }, { status: 500, headers: corsHeaders });
+    return Response.json({ error: message }, { status: 500 });
   }
 }

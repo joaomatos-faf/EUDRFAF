@@ -4,9 +4,21 @@ import { getAuthenticatedSession } from "@/app/lib/auth";
 
 let dynamicMasterList: PlotMasterRecord[] = [];
 
-function getMasterList(): PlotMasterRecord[] {
+async function getCloudflareSecretKey(): Promise<string> {
+  try {
+    const cf = await import("cloudflare:workers");
+    const env = cf.env as Record<string, unknown> | undefined;
+    if (env && typeof env.FAF_EUDR_SECRET_KEY === "string" && env.FAF_EUDR_SECRET_KEY.trim()) {
+      return env.FAF_EUDR_SECRET_KEY.trim();
+    }
+  } catch {}
+  return "";
+}
+
+async function getMasterList(): Promise<PlotMasterRecord[]> {
   if (dynamicMasterList.length === 0) {
     const rawKey =
+      (await getCloudflareSecretKey()) ||
       (typeof process !== "undefined" && process.env?.FAF_EUDR_SECRET_KEY) ||
       "";
     if (!rawKey) {
@@ -46,7 +58,7 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("query") || searchParams.get("plotId") || "").trim().toUpperCase();
 
-  const currentList = getMasterList();
+  const currentList = await getMasterList();
 
   if (query) {
     const cleanQuery = query.replace(/[^A-Z0-9]/g, "");
@@ -96,7 +108,7 @@ export async function POST(request: Request) {
     }
 
     const cleanPlotId = String(plotId).trim().toUpperCase();
-    const currentList = getMasterList();
+    const currentList = await getMasterList();
 
     const existingIdx = currentList.findIndex((p) => p.plotId === cleanPlotId);
     const newRecord: PlotMasterRecord = {

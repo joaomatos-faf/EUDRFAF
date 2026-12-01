@@ -53,20 +53,28 @@ export async function POST(request: Request) {
       });
     }
 
+    const cleanPlotId = sanitizePathSegment(String(plotId), "");
+    if (!cleanPlotId) {
+      return new Response(JSON.stringify({ error: "plotId inválido." }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+
     const cleanRegion = sanitizePathSegment(region, "GERAL");
     const cleanSupplier = sanitizePathSegment(supplier || producer, "FORNECEDOR");
     const cleanFarm = sanitizePathSegment(farm, "FAZENDA");
     const cleanContractId = contractId.trim().toUpperCase() || "2026-C001";
 
     // Estrutura solicitada: mapping_eudr_data > regiao > Fornecedor > Fazenda > geojson
-    const geojsonKey = `mapping_eudr_data/${cleanRegion}/${cleanSupplier}/${cleanFarm}/${plotId}.geojson`;
+    const geojsonKey = `mapping_eudr_data/${cleanRegion}/${cleanSupplier}/${cleanFarm}/${cleanPlotId}.geojson`;
 
     // Upload APENAS do arquivo GeoJSON para o Cloudflare R2
     await uploadToR2(geojsonKey, geojsonContent, "application/geo+json");
 
     const record: PublishedPlotRecord = {
       id: `pub-${Date.now()}`,
-      plotId,
+      plotId: cleanPlotId,
       contractId: cleanContractId,
       producer: producer || supplier || "N/A",
       supplier: supplier || producer || "N/A",
@@ -81,7 +89,7 @@ export async function POST(request: Request) {
       geojsonKey,
     };
 
-    addPublishedPlot(record);
+    await addPublishedPlot(record);
 
     return new Response(
       JSON.stringify({

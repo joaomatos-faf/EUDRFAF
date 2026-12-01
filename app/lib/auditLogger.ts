@@ -52,7 +52,7 @@ export function saveLocalAuditLog(entry: AuditLogEntry): AuditLogEntry[] {
 
 export async function fetchAuditLogs(): Promise<AuditLogEntry[]> {
   try {
-    const response = await fetch("/api/logs");
+    const response = await fetch("/api/logs", { credentials: "include" });
     if (response.ok) {
       const data = (await response.json()) as { success?: boolean; logs?: AuditLogEntry[] };
       if (data.success && Array.isArray(data.logs) && data.logs.length > 0) {
@@ -96,6 +96,7 @@ export async function recordAuditLog(
     fetch("/api/logs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      credentials: "include",
       body: JSON.stringify({ log: entry }),
     }).catch(() => {});
   } catch {

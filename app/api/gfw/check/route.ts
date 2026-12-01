@@ -48,8 +48,26 @@ function responseError(message: string, status = 400) {
   return Response.json({ error: message }, { status });
 }
 
-function getGfwToken(): string {
-  const envToken = process.env.GFW_API_TOKEN || process.env.GFW_API_KEY || "";
+async function getCloudflareEnv(): Promise<Record<string, unknown>> {
+  try {
+    const cf = await import("cloudflare:workers");
+    return (cf.env || {}) as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+async function getGfwToken(): Promise<string> {
+  const cfEnv = await getCloudflareEnv();
+  const cfToken =
+    (typeof cfEnv.GFW_API_TOKEN === "string" && cfEnv.GFW_API_TOKEN) ||
+    (typeof cfEnv.GFW_API_KEY === "string" && cfEnv.GFW_API_KEY) ||
+    "";
+  const envToken =
+    cfToken ||
+    (typeof process !== "undefined"
+      ? process.env?.GFW_API_TOKEN || process.env?.GFW_API_KEY || ""
+      : "");
   let clean = envToken.trim();
   if (clean && !clean.startsWith("ey") && clean.startsWith("yJhbGci")) {
     clean = "e" + clean;
@@ -58,7 +76,7 @@ function getGfwToken(): string {
 }
 
 async function gfwApi<T>(url: string, init?: RequestInit): Promise<T> {
-  const token = getGfwToken();
+  const token = await getGfwToken();
   const headers: Record<string, string> = {
     accept: "application/json",
     ...(init?.headers as Record<string, string>),
@@ -192,6 +210,9 @@ async function queryTreeCoverLoss(geostoreId: string) {
     toHa: number;
   }> = [];
 
+  let driverSucceeded = false;
+  let lastError: unknown = null;
+
   // Tenta 1: Endpoint de Perda por Motor (Driver Analysis Endpoint)
   try {
     const driverRes = await gfwApi<GfwDriverResponse>(`${GFW_API_HOST}/v0/land/tree_cover_loss_by_driver`, {
@@ -203,6 +224,7 @@ async function queryTreeCoverLoss(geostoreId: string) {
       }),
     });
 
+    driverSucceeded = true;
     const yearly = driverRes.data?.result?.yearly_tree_cover_loss_by_driver || [];
     yearly.forEach((item) => {
       const year = Number(item.umd_tree_cover_loss__year || item.year || 0);
@@ -219,7 +241,8 @@ async function queryTreeCoverLoss(geostoreId: string) {
       }
     });
     if (yearly.length > 0) return changes;
-  } catch {
+  } catch (err) {
+    lastError = err;
     // Segue para fallback SQL
   }
 
@@ -243,8 +266,12 @@ async function queryTreeCoverLoss(geostoreId: string) {
         });
       }
     });
-  } catch {
-    // Sem perdas detectadas no período
+    return changes;
+  } catch (err) {
+    if (!driverSucceeded) {
+      const reason = err instanceof Error ? err.message : lastError instanceof Error ? lastError.message : "Falha na API do Global Forest Watch.";
+      throw new Error(`Não foi possível consultar a perda de cobertura florestal no Global Forest Watch (${reason}).`);
+    }
   }
 
   return changes;

@@ -1,5 +1,5 @@
 import { deleteObjectFromR2 } from "@/app/lib/r2";
-import { deleteContract, saveContractsToR2 } from "@/app/lib/contractStore";
+import { deleteContract, loadContractsFromR2, saveContractsToR2 } from "@/app/lib/contractStore";
 import { getAuthenticatedSession, isAuthorizedForStorageKey } from "@/app/lib/auth";
 
 export async function POST(request: Request) {
@@ -58,11 +58,13 @@ export async function POST(request: Request) {
       if (success) {
         deleted.push(targetKey);
         
-        // Se for um arquivo de contrato, remove da lista em memória também
+        // Se for um arquivo de contrato, sincroniza o índice antes de remover para evitar sobrescrita em cold start
         if (targetKey.startsWith("contratos_clientes/") && targetKey.endsWith(".geojson")) {
           const contractCode = targetKey.replace("contratos_clientes/", "").replace(".geojson", "");
-          deleteContract(contractCode);
-          saveContractsToR2().catch(() => {});
+          await loadContractsFromR2();
+          if (deleteContract(contractCode)) {
+            await saveContractsToR2();
+          }
         }
       } else {
         // Mesmo se o arquivo físico não existir no bucket (ex: item de catálogo), consideramos deletado do índice

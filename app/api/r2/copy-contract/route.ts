@@ -1,6 +1,6 @@
-import { uploadToR2 } from "@/app/lib/r2";
+import { getObjectFromR2, uploadToR2 } from "@/app/lib/r2";
 import { addContract, updateContract, deleteContract, loadContractsFromR2, saveContractsToR2, ContractRecord, ContractLotItem, ContractPlotItem } from "@/app/lib/contractStore";
-import { getPublishedPlots } from "@/app/lib/clientPortalStore";
+import { getPublishedPlots, loadPublishedPlotsFromR2, type PublishedPlotRecord } from "@/app/lib/clientPortalStore";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 
 function sanitizeSegment(value: string, fallback: string): string {
@@ -12,6 +12,127 @@ function sanitizeSegment(value: string, fallback: string): string {
     .replace(/[^a-zA-Z0-9_\-]/g, "_")
     .replace(/_+/g, "_")
     .toUpperCase() || fallback;
+}
+
+interface IncomingPlotInput {
+  plotId?: string;
+  producer?: string;
+  supplier?: string;
+  farm?: string;
+  hectares?: number | string;
+}
+
+interface IncomingLotInput {
+  lotNumber?: string;
+  region?: string;
+  plots?: Array<string | IncomingPlotInput>;
+}
+
+async function resolveRealPlotGeojson(
+  plotId: string,
+  sourceKey: string,
+  publishedPlots: PublishedPlotRecord[],
+  props: { CLIENTE: string; CONTRATO: string; LOTE: string; HECTARES: number }
+): Promise<string | null> {
+  const matched = publishedPlots.find((p) => p.plotId === plotId);
+
+  if (matched?.geometry) {
+    return JSON.stringify({
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: { PLOT_ID: plotId, ...props },
+          geometry: matched.geometry,
+        },
+      ],
+    });
+  }
+
+  // Tenta carregar o GeoJSON real já salvo no R2 (chave do índice publicado ou chave canônica)
+  const candidateKeys = [matched?.geojsonKey, sourceKey].filter((k): k is string => Boolean(k));
+  for (const candidateKey of candidateKeys) {
+    const existingBuffer = await getObjectFromR2(candidateKey);
+    if (existingBuffer && existingBuffer.length > 0) {
+      return existingBuffer.toString("utf8");
+    }
+  }
+
+  return null;
+}
+
+async function processContractLots(
+  lots: IncomingLotInput[],
+  clientName: string,
+  cleanClient: string,
+  cleanContractCode: string
+): Promise<{ processedLots: ContractLotItem[]; missingPlots: string[] }> {
+  await loadPublishedPlotsFromR2();
+  const publishedPlots = getPublishedPlots();
+  const processedLots: ContractLotItem[] = [];
+  const missingPlots: string[] = [];
+
+  for (let i = 0; i < lots.length; i++) {
+    const lot = lots[i];
+    const lotNumber = lot.lotNumber?.trim() || `LOTE_${String(i + 1).padStart(2, "0")}`;
+    const cleanLot = sanitizeSegment(lotNumber, `LOTE_${i + 1}`);
+    const cleanRegion = sanitizeSegment(lot.region || "GERAL", "GERAL");
+
+    const rawPlots = Array.isArray(lot.plots) ? lot.plots : [];
+    const processedPlots: ContractPlotItem[] = [];
+
+    for (let j = 0; j < rawPlots.length; j++) {
+      const plotObj = rawPlots[j];
+      const rawPlotId = typeof plotObj === "string" ? plotObj : plotObj.plotId || "";
+      const plotId = sanitizeSegment(rawPlotId, `TALHAO_${j + 1}`);
+
+      const producer = typeof plotObj === "object" ? (plotObj.producer || plotObj.supplier || "PRODUTOR") : "PRODUTOR";
+      const supplier = typeof plotObj === "object" ? (plotObj.supplier || producer) : "FORNECEDOR";
+      const farm = typeof plotObj === "object" ? (plotObj.farm || "FAZENDA") : "FAZENDA";
+      const hectares = typeof plotObj === "object" ? (Number(plotObj.hectares) || 0) : 0;
+
+      const cleanProducer = sanitizeSegment(producer, "PRODUTOR");
+      const cleanSupplier = sanitizeSegment(supplier, "FORNECEDOR");
+      const cleanFarm = sanitizeSegment(farm, "FAZENDA");
+
+      const sourceKey = `mapping_eudr_data/${cleanRegion}/${cleanProducer}/${cleanFarm}/${plotId}.geojson`;
+      const targetKey = `contratos_clientes/${cleanClient}/${cleanContractCode}/${cleanLot}/${plotId}.geojson`;
+
+      const geojsonContent = await resolveRealPlotGeojson(plotId, sourceKey, publishedPlots, {
+        CLIENTE: clientName.trim(),
+        CONTRATO: cleanContractCode,
+        LOTE: cleanLot,
+        HECTARES: hectares,
+      });
+
+      if (!geojsonContent) {
+        missingPlots.push(plotId);
+        continue;
+      }
+
+      // Copiar o arquivo GeoJSON real para a nuvem Cloudflare R2
+      await uploadToR2(targetKey, geojsonContent, "application/geo+json");
+
+      processedPlots.push({
+        plotId,
+        producer: cleanProducer,
+        supplier: cleanSupplier,
+        farm: cleanFarm,
+        hectares,
+        sourceGeojsonKey: sourceKey,
+        targetGeojsonKey: targetKey,
+      });
+    }
+
+    processedLots.push({
+      id: `lot-${Date.now()}-${i}`,
+      lotNumber: cleanLot,
+      region: cleanRegion,
+      plots: processedPlots,
+    });
+  }
+
+  return { processedLots, missingPlots };
 }
 
 export async function POST(request: Request) {
@@ -31,7 +152,12 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = (await request.json()) as {
+      contractCode?: string;
+      clientName?: string;
+      lots?: IncomingLotInput[];
+      createdBy?: string;
+    };
     const {
       contractCode = "",
       clientName = "",
@@ -46,7 +172,10 @@ export async function POST(request: Request) {
       );
     }
 
-    const cleanContractCode = contractCode.trim().toUpperCase();
+    const cleanContractCode = sanitizeSegment(contractCode, "");
+    if (!cleanContractCode) {
+      return Response.json({ error: "Código de contrato inválido." }, { status: 400 });
+    }
     const cleanClient = sanitizeSegment(clientName, "CLIENTE");
 
     // Garantir sincronização com os contratos salvos no Cloudflare R2
@@ -60,96 +189,21 @@ export async function POST(request: Request) {
       );
     }
 
-    const processedLots: ContractLotItem[] = [];
-    const publishedPlots = getPublishedPlots();
+    const { processedLots, missingPlots } = await processContractLots(
+      lots,
+      clientName,
+      cleanClient,
+      cleanContractCode
+    );
 
-    for (let i = 0; i < lots.length; i++) {
-      const lot = lots[i];
-      const lotNumber = lot.lotNumber?.trim() || `LOTE_${String(i + 1).padStart(2, "0")}`;
-      const cleanLot = sanitizeSegment(lotNumber, `LOTE_${i + 1}`);
-      const cleanRegion = sanitizeSegment(lot.region || "GERAL", "GERAL");
-
-      const rawPlots = Array.isArray(lot.plots) ? lot.plots : [];
-      const processedPlots: ContractPlotItem[] = [];
-
-      for (let j = 0; j < rawPlots.length; j++) {
-        const plotObj = rawPlots[j];
-        const rawPlotId = typeof plotObj === "string" ? plotObj : plotObj.plotId || "";
-        const plotId = rawPlotId.trim().toUpperCase() || `TALHAO-${j + 1}`;
-
-        const producer = typeof plotObj === "object" ? (plotObj.producer || plotObj.supplier || "PRODUTOR") : "PRODUTOR";
-        const supplier = typeof plotObj === "object" ? (plotObj.supplier || producer) : "FORNECEDOR";
-        const farm = typeof plotObj === "object" ? (plotObj.farm || "FAZENDA") : "FAZENDA";
-        const hectares = typeof plotObj === "object" ? (Number(plotObj.hectares) || 0) : 0;
-
-        const cleanProducer = sanitizeSegment(producer, "PRODUTOR");
-        const cleanSupplier = sanitizeSegment(supplier, "FORNECEDOR");
-        const cleanFarm = sanitizeSegment(farm, "FAZENDA");
-
-        const sourceKey = `mapping_eudr_data/${cleanRegion}/${cleanProducer}/${cleanFarm}/${plotId}.geojson`;
-        const targetKey = `contratos_clientes/${cleanClient}/${cleanContractCode}/${cleanLot}/${plotId}.geojson`;
-
-        let geojsonContent = "";
-        const matched = publishedPlots.find((p) => p.plotId === plotId);
-        if (matched) {
-          geojsonContent = JSON.stringify({
-            type: "FeatureCollection",
-            features: [
-              {
-                type: "Feature",
-                properties: {
-                  PLOT_ID: plotId,
-                  CLIENTE: clientName.trim(),
-                  CONTRATO: cleanContractCode,
-                  LOTE: cleanLot,
-                  HECTARES: hectares,
-                },
-                geometry: matched.geometry,
-              },
-            ],
-          });
-        } else {
-          geojsonContent = JSON.stringify({
-            type: "FeatureCollection",
-            features: [
-              {
-                type: "Feature",
-                properties: {
-                  PLOT_ID: plotId,
-                  CLIENTE: clientName.trim(),
-                  CONTRATO: cleanContractCode,
-                  LOTE: cleanLot,
-                  HECTARES: hectares,
-                },
-                geometry: {
-                  type: "Polygon",
-                  coordinates: [[[-46.72, -21.65], [-46.71, -21.65], [-46.71, -21.64], [-46.72, -21.64], [-46.72, -21.65]]],
-                },
-              },
-            ],
-          });
-        }
-
-        // Copiar o arquivo GeoJSON para a nuvem Cloudflare R2
-        await uploadToR2(targetKey, geojsonContent, "application/geo+json");
-
-        processedPlots.push({
-          plotId,
-          producer: cleanProducer,
-          supplier: cleanSupplier,
-          farm: cleanFarm,
-          hectares,
-          sourceGeojsonKey: sourceKey,
-          targetGeojsonKey: targetKey,
-        });
-      }
-
-      processedLots.push({
-        id: `lot-${Date.now()}-${i}`,
-        lotNumber: cleanLot,
-        region: cleanRegion,
-        plots: processedPlots,
-      });
+    if (missingPlots.length > 0) {
+      return Response.json(
+        {
+          error: `Geometria real não encontrada no R2 para o(s) talhão(ões): ${missingPlots.join(", ")}. Publique os polígonos oficiais antes de gerar o pacote do contrato.`,
+          missingPlots,
+        },
+        { status: 422 }
+      );
     }
 
     const record: ContractRecord = {
@@ -198,7 +252,13 @@ export async function PUT(request: Request) {
       );
     }
 
-    const body = await request.json();
+    const body = (await request.json()) as {
+      id?: string;
+      contractCode?: string;
+      clientName?: string;
+      lots?: IncomingLotInput[];
+      createdBy?: string;
+    };
     const {
       id = "",
       contractCode = "",
@@ -214,99 +274,30 @@ export async function PUT(request: Request) {
       );
     }
 
-    const cleanContractCode = contractCode.trim().toUpperCase();
+    const cleanContractCode = sanitizeSegment(contractCode, "");
+    if (!cleanContractCode) {
+      return Response.json({ error: "Código de contrato inválido." }, { status: 400 });
+    }
     const cleanClient = sanitizeSegment(clientName, "CLIENTE");
 
-    const processedLots: ContractLotItem[] = [];
-    const publishedPlots = getPublishedPlots();
+    // Carrega índice atual do R2 antes de atualizar para não sobrescrever contratos em cold start
+    await loadContractsFromR2();
 
-    for (let i = 0; i < lots.length; i++) {
-      const lot = lots[i];
-      const lotNumber = lot.lotNumber?.trim() || `LOTE_${String(i + 1).padStart(2, "0")}`;
-      const cleanLot = sanitizeSegment(lotNumber, `LOTE_${i + 1}`);
-      const cleanRegion = sanitizeSegment(lot.region || "GERAL", "GERAL");
+    const { processedLots, missingPlots } = await processContractLots(
+      lots,
+      clientName,
+      cleanClient,
+      cleanContractCode
+    );
 
-      const rawPlots = Array.isArray(lot.plots) ? lot.plots : [];
-      const processedPlots: ContractPlotItem[] = [];
-
-      for (let j = 0; j < rawPlots.length; j++) {
-        const plotObj = rawPlots[j];
-        const rawPlotId = typeof plotObj === "string" ? plotObj : plotObj.plotId || "";
-        const plotId = rawPlotId.trim().toUpperCase() || `TALHAO-${j + 1}`;
-
-        const producer = typeof plotObj === "object" ? (plotObj.producer || plotObj.supplier || "PRODUTOR") : "PRODUTOR";
-        const supplier = typeof plotObj === "object" ? (plotObj.supplier || producer) : "FORNECEDOR";
-        const farm = typeof plotObj === "object" ? (plotObj.farm || "FAZENDA") : "FAZENDA";
-        const hectares = typeof plotObj === "object" ? (Number(plotObj.hectares) || 0) : 0;
-
-        const cleanProducer = sanitizeSegment(producer, "PRODUTOR");
-        const cleanSupplier = sanitizeSegment(supplier, "FORNECEDOR");
-        const cleanFarm = sanitizeSegment(farm, "FAZENDA");
-
-        const sourceKey = `mapping_eudr_data/${cleanRegion}/${cleanProducer}/${cleanFarm}/${plotId}.geojson`;
-        const targetKey = `contratos_clientes/${cleanClient}/${cleanContractCode}/${cleanLot}/${plotId}.geojson`;
-
-        let geojsonContent = "";
-        const matched = publishedPlots.find((p) => p.plotId === plotId);
-        if (matched) {
-          geojsonContent = JSON.stringify({
-            type: "FeatureCollection",
-            features: [
-              {
-                type: "Feature",
-                properties: {
-                  PLOT_ID: plotId,
-                  CLIENTE: clientName.trim(),
-                  CONTRATO: cleanContractCode,
-                  LOTE: cleanLot,
-                  HECTARES: hectares,
-                },
-                geometry: matched.geometry,
-              },
-            ],
-          });
-        } else {
-          geojsonContent = JSON.stringify({
-            type: "FeatureCollection",
-            features: [
-              {
-                type: "Feature",
-                properties: {
-                  PLOT_ID: plotId,
-                  CLIENTE: clientName.trim(),
-                  CONTRATO: cleanContractCode,
-                  LOTE: cleanLot,
-                  HECTARES: hectares,
-                },
-                geometry: {
-                  type: "Polygon",
-                  coordinates: [[[-46.72, -21.65], [-46.71, -21.65], [-46.71, -21.64], [-46.72, -21.64], [-46.72, -21.65]]],
-                },
-              },
-            ],
-          });
-        }
-
-        // Atualizar/Sobrescrever o arquivo GeoJSON no Cloudflare R2
-        await uploadToR2(targetKey, geojsonContent, "application/geo+json");
-
-        processedPlots.push({
-          plotId,
-          producer: cleanProducer,
-          supplier: cleanSupplier,
-          farm: cleanFarm,
-          hectares,
-          sourceGeojsonKey: sourceKey,
-          targetGeojsonKey: targetKey,
-        });
-      }
-
-      processedLots.push({
-        id: `lot-${Date.now()}-${i}`,
-        lotNumber: cleanLot,
-        region: cleanRegion,
-        plots: processedPlots,
-      });
+    if (missingPlots.length > 0) {
+      return Response.json(
+        {
+          error: `Geometria real não encontrada no R2 para o(s) talhão(ões): ${missingPlots.join(", ")}. Publique os polígonos oficiais antes de atualizar o contrato.`,
+          missingPlots,
+        },
+        { status: 422 }
+      );
     }
 
     const record: ContractRecord = {
@@ -398,6 +389,7 @@ export async function DELETE(request: Request) {
       });
     }
 
+    await loadContractsFromR2();
     deleteContract(id);
     await saveContractsToR2();
 

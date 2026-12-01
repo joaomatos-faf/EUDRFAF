@@ -162,6 +162,24 @@ export interface SessionPayload {
 
 export const SESSION_COOKIE_NAME = "faf_eudr_session";
 
+function utf8ToBase64(str: string): string {
+  const bytes = new TextEncoder().encode(str);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64: string): string {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
 /**
  * Generates an HMAC-SHA256 signed session token for secure HttpOnly cookies
  */
@@ -172,7 +190,7 @@ export async function createSessionToken(
   const exp = Math.floor(Date.now() / 1000) + durationSeconds;
   const fullPayload: SessionPayload = { ...payload, exp };
   const payloadJson = JSON.stringify(fullPayload);
-  const payloadB64 = btoa(unescape(encodeURIComponent(payloadJson)));
+  const payloadB64 = utf8ToBase64(payloadJson);
 
   const secret = await getSessionSecret();
   const encoder = new TextEncoder();
@@ -214,11 +232,13 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
 
     if (!constantTimeEqual(sigHex, expectedSigHex)) return null;
 
-    const payloadJson = decodeURIComponent(escape(atob(payloadB64)));
+    const payloadJson = base64ToUtf8(payloadB64);
     const payload = JSON.parse(payloadJson) as SessionPayload;
 
     const nowSec = Math.floor(Date.now() / 1000);
-    if (payload.exp && payload.exp < nowSec) return null;
+    if (typeof payload.exp !== "number" || !Number.isFinite(payload.exp) || payload.exp < nowSec) {
+      return null;
+    }
 
     return payload;
   } catch {
