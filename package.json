@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "vinext dev",
     "build": "vinext build",
+    "build:teste": "node -e \"require('node:child_process').execSync('npx vinext build',{stdio:'inherit',env:{...process.env,CLOUDFLARE_ENV:'teste'}})\"",
     "start": "vinext start",
     "deploy": "wrangler deploy",
     "test": "node --test tests/*.test.mjs",
