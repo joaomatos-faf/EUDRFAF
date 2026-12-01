@@ -4,6 +4,7 @@
   "description": "Plataforma web para preparar, validar e gerenciar dossiês EUDR da FAF Coffees.",
   "author": "FAF Coffees",
   "private": true,
+  "packageManager": "pnpm@10.34.9",
   "engines": {
     "node": ">=22.13.0"
   },
