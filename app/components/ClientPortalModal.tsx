@@ -831,8 +831,8 @@ export function ClientPortalModal({
                             borderBottom:
                               !isExpanded && idx === filteredContracts.length - 1
                                 ? 0
-                                : "1px solid var(--line, #dce3de)",
-                            background: idx % 2 === 0 ? "#ffffff" : "#fdfefe",
+                                : "1px solid var(--border-hairline, #dce3de)",
+                            background: idx % 2 === 0 ? "var(--table-row-even)" : "var(--table-row-odd)",
                             transition: "background 0.15s ease",
                           }}
                         >
@@ -1048,11 +1048,11 @@ export function ClientPortalModal({
                         {isExpanded && (
                           <tr
                             style={{
-                              background: "#f8fafc",
+                              background: "var(--bg-subtle)",
                               borderBottom:
                                 idx === filteredContracts.length - 1
                                   ? 0
-                                  : "1px solid var(--line, #dce3de)",
+                                  : "1px solid var(--border-hairline, #dce3de)",
                             }}
                           >
                             <td colSpan={5} style={{ padding: "18px 24px" }}>
@@ -1063,39 +1063,39 @@ export function ClientPortalModal({
                                     display: "grid",
                                     gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
                                     gap: "10px",
-                                    background: "#ffffff",
-                                    border: "1px solid #e2e8f0",
+                                    background: "var(--bg-surface)",
+                                    border: "1px solid var(--border-hairline)",
                                     borderRadius: "12px",
                                     padding: "14px",
                                   }}
                                 >
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("SAFRA", "CROP YEAR")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.harvestYear || "—"}</div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("SAFRA", "CROP YEAR")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.harvestYear || "—"}</div>
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("SACAS (60 KG)", "BAGS (60 KG)")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.totalBags ? details.totalBags.toLocaleString() : "—"}</div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("SACAS (60 KG)", "BAGS (60 KG)")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.totalBags ? details.totalBags.toLocaleString() : "—"}</div>
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("PESO LÍQUIDO", "NET WEIGHT")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.netWeightKg ? `${details.netWeightKg.toLocaleString()} kg` : "—"}</div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("PESO LÍQUIDO", "NET WEIGHT")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.netWeightKg ? `${details.netWeightKg.toLocaleString()} kg` : "—"}</div>
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("NCM / HS CODE", "HS / CN CODE")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.ncmCode || "0901.11.10"}</div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("NCM / HS CODE", "HS / CN CODE")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.ncmCode || "0901.11.10"}</div>
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("PORTO / DESTINO", "DESTINATION")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.destinationPort || "—"}</div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("PORTO / DESTINO", "DESTINATION")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.destinationPort || "—"}</div>
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("EMBARQUE", "SHIPMENT")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#0f172a" }}>{details?.shipmentDate || "—"}</div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("EMBARQUE", "SHIPMENT")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--text-primary)" }}>{details?.shipmentDate || "—"}</div>
                                   </div>
                                   <div>
-                                    <div style={{ fontSize: "11px", color: "#64748b", fontWeight: 700 }}>{tr("PROTOCOLO DDS TRACES", "TRACES DDS REF.")}</div>
-                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "#047857" }}>{details?.ddsReferenceNumber || "—"}</div>
+                                    <div style={{ fontSize: "11px", color: "var(--text-muted)", fontWeight: 700 }}>{tr("PROTOCOLO DDS TRACES", "TRACES DDS REF.")}</div>
+                                    <div style={{ fontSize: "13.5px", fontWeight: 800, color: "var(--status-success)" }}>{details?.ddsReferenceNumber || "—"}</div>
                                   </div>
                                 </div>
 
@@ -1106,13 +1106,13 @@ export function ClientPortalModal({
                                       <div
                                         key={lot.id || lot.lotNumber}
                                         style={{
-                                          background: "#ffffff",
-                                          border: "1px solid #e2e8f0",
+                                          background: "var(--bg-surface)",
+                                          border: "1px solid var(--border-hairline)",
                                           borderRadius: "10px",
                                           padding: "12px 14px",
                                         }}
                                       >
-                                        <div style={{ fontWeight: 800, fontSize: "13px", color: "#0f172a", marginBottom: "8px" }}>
+                                        <div style={{ fontWeight: 800, fontSize: "13px", color: "var(--text-primary)", marginBottom: "8px" }}>
                                           📦 {tr("Lote", "Lot")}: {lot.lotNumber} · {tr("Região", "Region")}: {lot.region} ({lot.plots.length} {tr("talhão(ões)", "plot(s)")})
                                         </div>
                                         <div style={{ display: "grid", gap: "6px" }}>
@@ -1127,13 +1127,13 @@ export function ClientPortalModal({
                                                 gap: "8px",
                                                 padding: "8px 10px",
                                                 borderRadius: "8px",
-                                                background: "#f8fafc",
+                                                background: "var(--bg-subtle)",
                                                 fontSize: "12.5px",
                                               }}
                                             >
                                               <div>
-                                                <strong style={{ color: "#1e293b" }}>{plot.plotId}</strong>
-                                                <span style={{ color: "#475569", marginLeft: "8px" }}>
+                                                <strong style={{ color: "var(--text-primary)" }}>{plot.plotId}</strong>
+                                                <span style={{ color: "var(--text-secondary)", marginLeft: "8px" }}>
                                                   {plot.producer} · {plot.farm} · <strong>{Number(plot.hectares || 0).toFixed(2)} ha</strong>
                                                 </span>
                                               </div>
@@ -1150,9 +1150,9 @@ export function ClientPortalModal({
                                                   fontSize: "11.5px",
                                                   fontWeight: 700,
                                                   borderRadius: "7px",
-                                                  border: "1px solid #cbd5e1",
-                                                  background: "#ffffff",
-                                                  color: "#065f46",
+                                                  border: "1px solid var(--border-strong)",
+                                                  background: "var(--bg-surface)",
+                                                  color: "var(--status-success)",
                                                   cursor: "pointer",
                                                 }}
                                               >
@@ -1165,7 +1165,7 @@ export function ClientPortalModal({
                                     ))}
                                   </div>
                                 ) : (
-                                  <div style={{ fontSize: "12.5px", color: "#64748b" }}>
+                                  <div style={{ fontSize: "12.5px", color: "var(--text-muted)" }}>
                                     {tr(
                                       "Nenhum lote detalhado cadastrado para este contrato ainda.",
                                       "No detailed lots registered for this contract yet."

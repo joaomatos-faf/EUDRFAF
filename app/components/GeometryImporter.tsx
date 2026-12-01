@@ -60,16 +60,16 @@ export function GeometryImporter({
             ? "2px dashed #0284c7"
             : geometry
             ? topology?.valid
-              ? "2px solid #166534"
-              : "2px solid #dc2626"
-            : "2px dashed var(--line-strong)",
+              ? "2px solid var(--status-success)"
+              : "2px solid var(--status-danger)"
+            : "1.5px dashed var(--border-strong)",
           background: isDragging
-            ? "#e0f2fe"
+            ? "rgba(2, 132, 199, 0.12)"
             : geometry
             ? topology?.valid
-              ? "#f0fdf4"
-              : "#fef2f2"
-            : "var(--canvas)",
+              ? "var(--status-success-bg)"
+              : "var(--status-danger-bg)"
+            : "var(--bg-subtle)",
           padding: "26px 20px",
           borderRadius: "14px",
           textAlign: "center",
@@ -92,8 +92,8 @@ export function GeometryImporter({
         <span
           className="upload-icon"
           style={{
-            fontSize: "28px",
-            transform: isDragging ? "scale(1.2)" : "scale(1)",
+            fontSize: "24px",
+            transform: isDragging ? "scale(1.15)" : "scale(1)",
             transition: "transform 0.2s",
           }}
         >
@@ -102,7 +102,7 @@ export function GeometryImporter({
         <strong
           style={{
             fontSize: "14px",
-            color: isDragging ? "#0369a1" : "var(--forest-950)",
+            color: isDragging ? "#0284c7" : "var(--text-primary)",
           }}
         >
           {isDragging
@@ -113,7 +113,7 @@ export function GeometryImporter({
         </strong>
         <small
           style={{
-            color: isDragging ? "#0284c7" : "var(--muted)",
+            color: isDragging ? "#0284c7" : "var(--text-secondary)",
             fontSize: "12px",
           }}
         >
@@ -129,9 +129,9 @@ export function GeometryImporter({
 
       {/* Alertas de Topologia */}
       {topology && !topology.valid && (
-        <div style={{ background: "#fef2f2", border: "1px solid #fecaca", borderRadius: "10px", padding: "12px 16px", marginTop: "12px" }}>
-          <strong style={{ color: "#991b1b", fontSize: "13px", display: "block", marginBottom: "4px" }}>⚠️ {tr("Problemas Topológicos Detectados:", "Topology Problems Detected:")}</strong>
-          <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#b91c1c" }}>
+        <div style={{ background: "var(--status-danger-bg)", border: "1px solid var(--status-danger-border)", borderRadius: "10px", padding: "12px 16px", marginTop: "12px" }}>
+          <strong style={{ color: "var(--status-danger)", fontSize: "13px", display: "block", marginBottom: "4px" }}>⚠️ {tr("Problemas Topológicos Detectados:", "Topology Problems Detected:")}</strong>
+          <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--status-danger)" }}>
             {topology.errors.map((err, i) => (
               <li key={i}>{err}</li>
             ))}
@@ -140,9 +140,9 @@ export function GeometryImporter({
       )}
 
       {topology && topology.warnings.length > 0 && (
-        <div style={{ background: "#fffbeb", border: "1px solid #fde68a", borderRadius: "10px", padding: "12px 16px", marginTop: "12px" }}>
-          <strong style={{ color: "#92400e", fontSize: "13px", display: "block", marginBottom: "4px" }}>ℹ️ {tr("Avisos de Conformidade da Geometria:", "Geometry Compliance Warnings:")}</strong>
-          <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "#b45309" }}>
+        <div style={{ background: "var(--status-warning-bg)", border: "1px solid var(--status-warning-border)", borderRadius: "10px", padding: "12px 16px", marginTop: "12px" }}>
+          <strong style={{ color: "var(--status-warning)", fontSize: "13px", display: "block", marginBottom: "4px" }}>ℹ️ {tr("Avisos de Conformidade da Geometria:", "Geometry Compliance Warnings:")}</strong>
+          <ul style={{ margin: 0, paddingLeft: "18px", fontSize: "12px", color: "var(--status-warning)" }}>
             {topology.warnings.map((warn, i) => (
               <li key={i}>{warn}</li>
             ))}

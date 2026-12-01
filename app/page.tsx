@@ -293,6 +293,24 @@ export default function Home() {
     );
   }
 
+  // Aguarda validação inicial da sessão antes de montar telas autenticadas (evita flash e chamadas 401 prematuras)
+  if (userMgmt.isAuthenticated === null) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          background: "var(--bg-canvas)",
+          display: "grid",
+          placeItems: "center",
+        }}
+      >
+        <p style={{ color: "var(--text-secondary)", fontWeight: 700, fontSize: "14px" }}>
+          {tr("Carregando sistema FAF EUDR...", "Loading FAF EUDR system...")}
+        </p>
+      </div>
+    );
+  }
+
   // 1.5. Verificador Rápido de KML (verify.fafeu.online)
   if (activeView === "verify") {
     if (userMgmt.isAuthenticated === false) {
@@ -536,25 +554,6 @@ export default function Home() {
         loggedClientName={userMgmt.loggedClientName}
         onLogout={userMgmt.handleLogout}
       />
-    );
-  }
-
-  // 5. Loading state
-  if (userMgmt.isAuthenticated === null) {
-    return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background:
-            "radial-gradient(ellipse at 50% 0%, #102a20 0%, #081611 60%, #040c09 100%)",
-          display: "grid",
-          placeItems: "center",
-        }}
-      >
-        <p style={{ color: "#34d399", fontWeight: 700, fontSize: "14px" }}>
-          {tr("Carregando sistema FAF EUDR...", "Loading FAF EUDR system...")}
-        </p>
-      </div>
     );
   }
 

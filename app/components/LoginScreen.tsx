@@ -4,7 +4,7 @@ import React from "react";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./ui/LanguageToggle";
 import { useTheme } from "@/app/hooks/useTheme";
-import { useTranslation, getSubdomainUrl } from "@/app/hooks/useTranslation";
+import { useTranslation, getSubdomainUrl, isInternalNavHost } from "@/app/hooks/useTranslation";
 
 interface LoginScreenProps {
   loginUsername: string;
@@ -58,10 +58,9 @@ export function LoginScreen({
 
   const handleBack = (e: React.MouseEvent) => {
     if (typeof window !== "undefined") {
-      const host = window.location.hostname.toLowerCase();
-      if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".workers.dev")) {
+      if (isInternalNavHost(window.location.hostname) && onBackToLanding) {
         e.preventDefault();
-        onBackToLanding?.();
+        onBackToLanding();
       }
     }
   };

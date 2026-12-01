@@ -257,13 +257,7 @@ export function ContractManagerView({
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "2fr 1fr",
-          gap: "32px",
-        }}
-      >
+      <div className="contracts-layout-grid">
         {/* Coluna Esquerda: Formulário de Contrato */}
         <div>
           <ContractForm

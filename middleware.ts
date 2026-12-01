@@ -23,11 +23,11 @@ function applySecurityHeaders(res: NextResponse): NextResponse {
     "camera=(), microphone=(), geolocation=(self)"
   );
 
-  // 6. Content Security Policy (compatível com Leaflet, OpenStreetMap, MapBiomas e Google Maps)
+  // 6. Content Security Policy (compatível com Leaflet, OpenStreetMap, MapBiomas, Google Maps e Cloudflare Analytics)
   res.headers.set(
     "Content-Security-Policy",
     "default-src 'self'; " +
-      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com; " +
+      "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://maps.googleapis.com https://static.cloudflareinsights.com; " +
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://unpkg.com; " +
       "font-src 'self' data: https://fonts.gstatic.com; " +
       "img-src 'self' data: blob: https:; " +
@@ -105,11 +105,12 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  // Se acessar /cloud no domínio principal, redireciona para o subdomínio cloud.* correspondente
+  // Se acessar /cloud no domínio principal de produção (fafeu.online), redireciona para cloud.fafeu.online.
+  // Em localhost ou teste.fafeu.online (navegação interna), serve /cloud diretamente.
   if (!hostname.startsWith("cloud.") && pathname === "/cloud") {
-    if (!isLocal) {
+    if (!isLocal && !isPreview) {
       return applySecurityHeaders(
-        NextResponse.redirect(new URL(`https://cloud.${baseDomain}`, request.url), 301)
+        NextResponse.redirect(new URL("https://cloud.fafeu.online", request.url), 301)
       );
     }
   }
