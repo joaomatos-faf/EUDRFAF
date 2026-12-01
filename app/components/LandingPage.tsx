@@ -9,6 +9,7 @@ import { useTranslation, getSubdomainUrl, isInternalNavHost } from "@/app/hooks/
 interface LandingPageProps {
   onOpenFafApp: () => void;
   onOpenClientPortal: () => void;
+  onOpenContracts?: () => void;
   onOpenDashboard?: () => void;
   onOpenCloud?: () => void;
   onOpenVerify?: () => void;
@@ -17,6 +18,7 @@ interface LandingPageProps {
 export function LandingPage({
   onOpenFafApp,
   onOpenClientPortal,
+  onOpenContracts,
   onOpenDashboard,
   onOpenCloud,
   onOpenVerify,
@@ -49,6 +51,17 @@ export function LandingPage({
       desc: t("landing.g3.desc"),
       href: getSubdomainUrl("https://cloud.fafeu.online", locale),
       action: onOpenCloud || (() => { window.location.href = getSubdomainUrl("https://cloud.fafeu.online", locale); }),
+    },
+    {
+      id: "04",
+      tag: tr("CONTRATOS & LOTES", "CONTRACTS & LOTS"),
+      title: tr("Criar e Gerenciar Contratos", "Create & Manage Contracts"),
+      desc: tr(
+        "Cadastre contratos de exportação, anexe o PDF oficial, organize lotes/talhões e publique no Portal do Importador.",
+        "Register export contracts, attach the official PDF, organize lots/plots, and publish to the Importer Portal."
+      ),
+      href: getSubdomainUrl("https://contratos.fafeu.online", locale),
+      action: onOpenContracts,
     },
   ];
 

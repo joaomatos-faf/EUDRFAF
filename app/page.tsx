@@ -282,6 +282,7 @@ export default function Home() {
       <LandingPage
         onOpenFafApp={() => setActiveView("app")}
         onOpenClientPortal={() => setActiveView("portal")}
+        onOpenContracts={() => setActiveView("contratos")}
         onOpenDashboard={() => setActiveView("dashboard")}
         onOpenVerify={() => setActiveView("verify")}
         onOpenCloud={() => {
