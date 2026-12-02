@@ -1,5 +1,5 @@
 import { getObjectFromR2, uploadToR2 } from "@/app/lib/r2";
-import { addContract, updateContract, deleteContract, loadContractsFromR2, saveContractsToR2, ContractRecord, ContractLotItem, ContractPlotItem } from "@/app/lib/contractStore";
+import { addContract, updateContract, deleteContract, loadContractsFromR2, saveContractsToR2, ContractRecord, ContractMetadata, ContractLotItem, ContractPlotItem } from "@/app/lib/contractStore";
 import { getPublishedPlots, loadPublishedPlotsFromR2, type PublishedPlotRecord } from "@/app/lib/clientPortalStore";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 
@@ -26,6 +26,11 @@ interface IncomingLotInput {
   lotNumber?: string;
   region?: string;
   plots?: Array<string | IncomingPlotInput>;
+  finalClient?: string;
+  traceability?: string;
+  packKg?: number | string;
+  bags?: number | string;
+  poRef?: string;
 }
 
 async function resolveRealPlotGeojson(
@@ -61,11 +66,27 @@ async function resolveRealPlotGeojson(
   return null;
 }
 
+function isTestEnvironmentRequest(request: Request): boolean {
+  try {
+    const host = (new URL(request.url).hostname || "").toLowerCase();
+    return (
+      host === "teste.fafeu.online" ||
+      host.startsWith("teste.") ||
+      host.endsWith(".workers.dev") ||
+      host === "localhost" ||
+      host === "127.0.0.1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function processContractLots(
   lots: IncomingLotInput[],
   clientName: string,
   cleanClient: string,
-  cleanContractCode: string
+  cleanContractCode: string,
+  allowMissingGeojson = false
 ): Promise<{ processedLots: ContractLotItem[]; missingPlots: string[] }> {
   await loadPublishedPlotsFromR2();
   const publishedPlots = getPublishedPlots();
@@ -106,12 +127,29 @@ async function processContractLots(
       });
 
       if (!geojsonContent) {
+        if (allowMissingGeojson) {
+          processedPlots.push({
+            plotId,
+            producer: cleanProducer,
+            supplier: cleanSupplier,
+            farm: cleanFarm,
+            hectares,
+            sourceGeojsonKey: "",
+            targetGeojsonKey: "",
+          });
+          continue;
+        }
         missingPlots.push(plotId);
         continue;
       }
 
       // Copiar o arquivo GeoJSON real para a nuvem Cloudflare R2
-      await uploadToR2(targetKey, geojsonContent, "application/geo+json");
+      const uploadRes = await uploadToR2(targetKey, geojsonContent, "application/geo+json");
+      if (!uploadRes?.success) {
+        throw new Error(
+          uploadRes?.error || `Falha ao gravar o GeoJSON do talhão ${plotId} no Cloudflare R2.`
+        );
+      }
 
       processedPlots.push({
         plotId,
@@ -129,10 +167,50 @@ async function processContractLots(
       lotNumber: cleanLot,
       region: cleanRegion,
       plots: processedPlots,
+      finalClient: typeof lot.finalClient === "string" && lot.finalClient.trim() ? lot.finalClient.trim().slice(0, 120) : undefined,
+      traceability: typeof lot.traceability === "string" && lot.traceability.trim() ? lot.traceability.trim().slice(0, 300) : undefined,
+      packKg: Number(lot.packKg) > 0 ? Number(lot.packKg) : undefined,
+      bags: Number(lot.bags) > 0 ? Number(lot.bags) : undefined,
+      poRef: typeof lot.poRef === "string" && lot.poRef.trim() ? lot.poRef.trim().slice(0, 80) : undefined,
     });
   }
 
   return { processedLots, missingPlots };
+}
+
+interface IncomingContractBody extends ContractMetadata {
+  id?: string;
+  contractCode?: string;
+  clientName?: string;
+  lots?: IncomingLotInput[];
+  createdBy?: string;
+}
+
+function extractContractMetadata(body: IncomingContractBody): ContractMetadata {
+  const cleanStr = (val?: string, max = 160) =>
+    typeof val === "string" && val.trim() ? val.trim().slice(0, max) : undefined;
+  const cleanNum = (val?: number) => {
+    const n = Number(val);
+    return Number.isFinite(n) && n > 0 ? n : undefined;
+  };
+  return {
+    officialContractKey: cleanStr(body.officialContractKey, 300),
+    officialContractName: cleanStr(body.officialContractName, 180),
+    contractDate: cleanStr(body.contractDate, 30),
+    harvestYear: cleanStr(body.harvestYear, 30),
+    totalBags: cleanNum(body.totalBags),
+    netWeightKg: cleanNum(body.netWeightKg),
+    ncmCode: cleanStr(body.ncmCode, 30),
+    incoterm: cleanStr(body.incoterm, 20),
+    portOfOrigin: cleanStr(body.portOfOrigin, 100),
+    destinationPort: cleanStr(body.destinationPort, 100),
+    consignee: cleanStr(body.consignee, 140),
+    finalClient: cleanStr(body.finalClient, 140),
+    ddsReferenceNumber: cleanStr(body.ddsReferenceNumber, 60),
+    shipmentDate: cleanStr(body.shipmentDate, 30),
+    requiredDocuments: cleanStr(body.requiredDocuments, 400),
+    notes: cleanStr(body.notes, 600),
+  };
 }
 
 export async function POST(request: Request) {
@@ -152,18 +230,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
-      contractCode?: string;
-      clientName?: string;
-      lots?: IncomingLotInput[];
-      createdBy?: string;
-    };
+    const body = (await request.json()) as IncomingContractBody;
     const {
       contractCode = "",
       clientName = "",
       lots = [],
       createdBy = session.fullName || session.userKey,
     } = body;
+    const metadata = extractContractMetadata(body);
 
     if (!contractCode.trim() || !clientName.trim() || !Array.isArray(lots) || lots.length === 0) {
       return new Response(
@@ -189,11 +263,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const allowMissingGeojson = isTestEnvironmentRequest(request);
     const { processedLots, missingPlots } = await processContractLots(
       lots,
       clientName,
       cleanClient,
-      cleanContractCode
+      cleanContractCode,
+      allowMissingGeojson
     );
 
     if (missingPlots.length > 0) {
@@ -213,10 +289,18 @@ export async function POST(request: Request) {
       lots: processedLots,
       createdAt: new Date().toISOString(),
       createdBy,
+      ...metadata,
+      finalClient: metadata.finalClient || clientName.trim(),
     };
 
     addContract(record);
-    await saveContractsToR2();
+    const saved = await saveContractsToR2();
+    if (!saved) {
+      return Response.json(
+        { error: "Falha ao gravar o índice de contratos no Cloudflare R2. Verifique o binding R2_BUCKET." },
+        { status: 500 }
+      );
+    }
 
     return new Response(
       JSON.stringify({
@@ -252,13 +336,7 @@ export async function PUT(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
-      id?: string;
-      contractCode?: string;
-      clientName?: string;
-      lots?: IncomingLotInput[];
-      createdBy?: string;
-    };
+    const body = (await request.json()) as IncomingContractBody;
     const {
       id = "",
       contractCode = "",
@@ -266,6 +344,7 @@ export async function PUT(request: Request) {
       lots = [],
       createdBy = session.fullName || session.userKey,
     } = body;
+    const metadata = extractContractMetadata(body);
 
     if (!id || !contractCode.trim() || !clientName.trim() || !Array.isArray(lots) || lots.length === 0) {
       return new Response(
@@ -283,11 +362,13 @@ export async function PUT(request: Request) {
     // Carrega índice atual do R2 antes de atualizar para não sobrescrever contratos em cold start
     await loadContractsFromR2();
 
+    const allowMissingGeojson = isTestEnvironmentRequest(request);
     const { processedLots, missingPlots } = await processContractLots(
       lots,
       clientName,
       cleanClient,
-      cleanContractCode
+      cleanContractCode,
+      allowMissingGeojson
     );
 
     if (missingPlots.length > 0) {
@@ -307,10 +388,18 @@ export async function PUT(request: Request) {
       lots: processedLots,
       createdAt: new Date().toISOString(),
       createdBy,
+      ...metadata,
+      finalClient: metadata.finalClient || clientName.trim(),
     };
 
     updateContract(id, record);
-    await saveContractsToR2();
+    const saved = await saveContractsToR2();
+    if (!saved) {
+      return Response.json(
+        { error: "Falha ao atualizar o índice de contratos no Cloudflare R2. Verifique o binding R2_BUCKET." },
+        { status: 500 }
+      );
+    }
 
     return new Response(
       JSON.stringify({
@@ -354,7 +443,10 @@ export async function GET(request: Request) {
 
     return new Response(JSON.stringify({ contracts: visibleContracts }), {
       status: 200,
-      headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Erro ao carregar contratos.";
@@ -391,7 +483,13 @@ export async function DELETE(request: Request) {
 
     await loadContractsFromR2();
     deleteContract(id);
-    await saveContractsToR2();
+    const saved = await saveContractsToR2();
+    if (!saved) {
+      return Response.json(
+        { error: "Falha ao atualizar o índice de contratos no Cloudflare R2 após exclusão." },
+        { status: 500 }
+      );
+    }
 
     return new Response(
       JSON.stringify({ success: true, message: `Contrato ${id} excluído com sucesso.` }),

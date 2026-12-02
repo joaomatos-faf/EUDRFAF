@@ -13,9 +13,33 @@ export interface ContractLotItem {
   lotNumber: string;
   region: string;
   plots: ContractPlotItem[];
+  finalClient?: string;
+  traceability?: string;
+  packKg?: number;
+  bags?: number;
+  poRef?: string;
 }
 
-export interface ContractRecord {
+export interface ContractMetadata {
+  officialContractKey?: string;
+  officialContractName?: string;
+  contractDate?: string;
+  harvestYear?: string;
+  totalBags?: number;
+  netWeightKg?: number;
+  ncmCode?: string;
+  incoterm?: string;
+  portOfOrigin?: string;
+  destinationPort?: string;
+  consignee?: string;
+  finalClient?: string;
+  ddsReferenceNumber?: string;
+  shipmentDate?: string;
+  requiredDocuments?: string;
+  notes?: string;
+}
+
+export interface ContractRecord extends ContractMetadata {
   id: string;
   contractCode: string;
   clientName: string;
@@ -54,8 +78,8 @@ export async function loadContractsFromR2(): Promise<ContractRecord[]> {
 export async function saveContractsToR2(): Promise<boolean> {
   try {
     const jsonStr = JSON.stringify(memoryContractsStore, null, 2);
-    await uploadToR2(R2_INDEX_KEY, jsonStr, "application/json");
-    return true;
+    const res = await uploadToR2(R2_INDEX_KEY, jsonStr, "application/json");
+    return Boolean(res?.success);
   } catch (err) {
     console.warn("⚠️ Não foi possível salvar o índice de contratos no R2:", err);
     return false;

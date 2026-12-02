@@ -1070,7 +1070,7 @@ export async function hashPasswordLegacy(password: string): Promise<string> {
  * Verifies password match against:
  * 1. Modern PBKDF2 (pbkdf2:100000:salt:hash)
  * 2. Legacy SHA-256 (64 hex characters)
- * 3. Plaintext fallback (if unhashed initial state)
+ * Plaintext passwords are strictly rejected.
  */
 export async function checkPasswordMatch(inputPass: string, storedValue: string): Promise<boolean> {
   if (!storedValue || typeof storedValue !== "string") return false;
@@ -1108,6 +1108,7 @@ export async function checkPasswordMatch(inputPass: string, storedValue: string)
       const computedHashHex = pbkdf2BufferToHex(derivedBits);
       return constantTimeEqual(computedHashHex, targetHashHex);
     }
+    return false;
   }
 
   // Case 2: Legacy SHA-256 (64 hex digits)
@@ -1116,8 +1117,25 @@ export async function checkPasswordMatch(inputPass: string, storedValue: string)
     return constantTimeEqual(legacyHash.toLowerCase(), storedValue.toLowerCase());
   }
 
-  // Case 3: Plaintext initial match
-  return constantTimeEqual(inputPass, storedValue);
+  return false;
+}
+
+/**
+ * Gera um hash SHA-256 determinístico para uma geometria EUDR (usado no cache de verificações ambientais).
+ */
+export async function computeGeometryHash(geometry: GeometryData): Promise<string> {
+  const coordsStr = geometry.polygons
+    .map((poly) =>
+      poly
+        .map((ring) => ring.map(([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`).join(";"))
+        .join("|")
+    )
+    .join("#");
+  const msgUint8 = new TextEncoder().encode(coordsStr);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
+  return Array.from(new Uint8Array(hashBuffer))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
 }
 
 

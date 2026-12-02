@@ -11,13 +11,21 @@ export function useContractData() {
 
   const loadContractsAndPlots = async () => {
     try {
-      const resContracts = await fetch("/api/r2/copy-contract");
+      const resContracts = await fetch(`/api/r2/copy-contract?t=${Date.now()}`, {
+        credentials: "include",
+        cache: "no-store",
+      });
       if (resContracts.ok) {
         const dataContracts = await resContracts.json();
-        if (dataContracts.contracts) setContracts(dataContracts.contracts);
+        if (Array.isArray(dataContracts.contracts)) {
+          setContracts(dataContracts.contracts);
+        }
       }
 
-      const resPlots = await fetch("/api/plot-lookup");
+      const resPlots = await fetch("/api/plot-lookup", {
+        credentials: "include",
+        cache: "no-store",
+      });
       if (resPlots.ok) {
         const dataPlots = await resPlots.json();
         if (dataPlots.plots && dataPlots.plots.length > 0) {
@@ -30,9 +38,38 @@ export function useContractData() {
   };
 
   useEffect(() => {
-    // Load initial data from API on mount
-    loadContractsAndPlots();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let active = true;
+    const fetchInitial = async () => {
+      try {
+        const resContracts = await fetch(`/api/r2/copy-contract?t=${Date.now()}`, {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (active && resContracts.ok) {
+          const dataContracts = await resContracts.json();
+          if (Array.isArray(dataContracts.contracts)) {
+            setContracts(dataContracts.contracts);
+          }
+        }
+
+        const resPlots = await fetch("/api/plot-lookup", {
+          credentials: "include",
+          cache: "no-store",
+        });
+        if (active && resPlots.ok) {
+          const dataPlots = await resPlots.json();
+          if (dataPlots.plots && dataPlots.plots.length > 0) {
+            setPlotMasterList(dataPlots.plots);
+          }
+        }
+      } catch {
+        // Ignorar falhas silenciosas
+      }
+    };
+    void fetchInitial();
+    return () => {
+      active = false;
+    };
   }, []);
 
   return {

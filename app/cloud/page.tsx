@@ -2,9 +2,10 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { useUserManagement } from "../hooks/useUserManagement";
+import { LoginScreen } from "../components/LoginScreen";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { useTheme } from "../hooks/useTheme";
-import { useTranslation } from "../hooks/useTranslation";
+import { useTranslation, getSubdomainUrl } from "../hooks/useTranslation";
 import { LanguageToggle } from "../components/ui/LanguageToggle";
 import { storageCategoryLabel } from "../lib/i18n";
 
@@ -559,179 +560,36 @@ export default function CloudStoragePage() {
 
   if (!mounted || userMgmt.isAuthenticated === null) {
     return (
-      <div style={{ minHeight: "100vh", background: "#060f0b", display: "grid", placeItems: "center", color: "#6ee7b7", fontFamily: "sans-serif" }}>
+      <div style={{ minHeight: "100vh", background: "var(--bg-canvas)", display: "grid", placeItems: "center", color: "var(--text-secondary)", fontWeight: 600 }}>
         {tr("Carregando FAF Cloud Storage...", "Loading FAF Cloud Storage...")}
       </div>
     );
   }
 
-  // 1. Tela de Login Corporativo FAF
+  // 1. Tela de Login Corporativo FAF (unificada e 100% compatível com tema Claro e Escuro)
   if (!userMgmt.isAuthenticated) {
     return (
-      <div
-        style={{
-          minHeight: "100vh",
-          background: isDark
-            ? "radial-gradient(ellipse at 50% 0%, #28120e 0%, #160a08 50%, #0a0403 100%)"
-            : "radial-gradient(ellipse at 50% 0%, #fffbf7 0%, #f7efe6 50%, #eddcd0 100%)",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: "24px",
-          fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-          color: isDark ? "#fcf9f5" : "#1a0f0d",
-          position: "relative",
-          transition: "background 0.3s ease, color 0.3s ease",
+      <LoginScreen
+        loginUsername={userMgmt.loginUsername}
+        setLoginUsername={userMgmt.setLoginUsername}
+        loginPassword={userMgmt.loginPassword}
+        setLoginPassword={userMgmt.setLoginPassword}
+        loginError={userMgmt.loginError}
+        onLogin={userMgmt.handleLogin}
+        onBackToLanding={() => {
+          if (typeof window !== "undefined") {
+            window.location.href = getSubdomainUrl("https://fafeu.online", locale);
+          }
         }}
-      >
-        <div style={{ position: "absolute", top: "24px", right: "24px", display: "flex", gap: "10px", alignItems: "center" }}>
-          <LanguageToggle />
-          <ThemeToggle />
-        </div>
-
-        <div
-          style={{
-            background: isDark
-              ? "linear-gradient(150deg, rgba(38, 18, 14, 0.95) 0%, rgba(20, 10, 8, 0.98) 100%)"
-              : "linear-gradient(150deg, rgba(255, 255, 255, 0.98) 0%, rgba(253, 248, 242, 0.98) 100%)",
-            border: isDark ? "1px solid rgba(209, 160, 104, 0.35)" : "1px solid rgba(209, 160, 104, 0.4)",
-            borderRadius: "24px",
-            padding: "40px 36px",
-            maxWidth: "440px",
-            width: "100%",
-            boxShadow: isDark
-              ? "0 25px 60px rgba(0, 0, 0, 0.7), 0 0 35px rgba(189, 40, 32, 0.15)"
-              : "0 20px 50px rgba(70, 30, 20, 0.1)",
-            textAlign: "center",
-          }}
-        >
-          <img
-            src="/faf-logo-transparent.png"
-            alt="FAF Coffees"
-            style={{
-              height: "72px",
-              width: "auto",
-              objectFit: "contain",
-              margin: "0 auto 18px",
-              display: "block",
-              filter: isDark
-                ? "drop-shadow(0 8px 20px rgba(189, 40, 32, 0.35))"
-                : "drop-shadow(0 6px 15px rgba(189, 40, 32, 0.2))",
-            }}
-          />
-
-          <div
-            style={{
-              display: "inline-block",
-              background: "rgba(189, 40, 32, 0.2)",
-              color: "#fca5a5",
-              border: "1px solid rgba(189, 40, 32, 0.4)",
-              borderRadius: "999px",
-              padding: "4px 14px",
-              fontSize: "11px",
-              fontWeight: 800,
-              textTransform: "uppercase",
-              letterSpacing: "0.08em",
-              marginBottom: "12px",
-            }}
-          >
-            🔒 {tr("ACESSO RESTRITO · EQUIPE FAF", "RESTRICTED ACCESS · FAF TEAM")}
-          </div>
-
-          <h2 style={{ fontSize: "22px", fontWeight: 800, color: "#ffffff", margin: "0 0 8px" }}>
-            FAF Cloud Storage
-          </h2>
-          <p style={{ fontSize: "13px", color: "#d4c4b6", margin: "0 0 26px", lineHeight: 1.5 }}>
-            {tr("Faça login com seu usuário corporativo FAF para gerenciar os arquivos e talhões no Cloudflare R2.", "Sign in with your FAF corporate account to manage files and plots in Cloudflare R2.")}
-          </p>
-
-          {userMgmt.loginError && (
-            <div
-              style={{
-                background: "rgba(189, 40, 32, 0.2)",
-                border: "1px solid rgba(189, 40, 32, 0.4)",
-                color: "#fca5a5",
-                padding: "10px 14px",
-                borderRadius: "10px",
-                fontSize: "12.5px",
-                fontWeight: 700,
-                marginBottom: "18px",
-              }}
-            >
-              {userMgmt.loginError}
-            </div>
-          )}
-
-          <form onSubmit={userMgmt.handleLogin} style={{ display: "flex", flexDirection: "column", gap: "16px", textAlign: "left" }}>
-            <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#dfa84a", marginBottom: "6px" }}>
-                {tr("USUÁRIO FAF:", "FAF USERNAME:")}
-              </label>
-              <input
-                type="text"
-                required
-                autoFocus
-                placeholder={tr("ex: joaomatos, faf, admin", "e.g. joaomatos, faf, admin")}
-                value={userMgmt.loginUsername}
-                onChange={(e) => userMgmt.setLoginUsername(e.target.value)}
-                style={{
-                  width: "100%",
-                  background: "rgba(10, 4, 3, 0.7)",
-                  border: "1px solid rgba(209, 160, 104, 0.3)",
-                  borderRadius: "10px",
-                  color: "#ffffff",
-                  padding: "12px 14px",
-                  fontSize: "14px",
-                  outline: "none",
-                  boxSizing: "border-box",
-                }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "#dfa84a", marginBottom: "6px" }}>
-                {tr("SENHA:", "PASSWORD:")}
-              </label>
-              <input
-                type="password"
-                required
-                placeholder="••••••••"
-                value={userMgmt.loginPassword}
-                onChange={(e) => userMgmt.setLoginPassword(e.target.value)}
-                style={{
-                  width: "100%",
-                  background: "rgba(10, 4, 3, 0.7)",
-                  border: "1px solid rgba(209, 160, 104, 0.3)",
-                  borderRadius: "10px",
-                  color: "#ffffff",
-                  padding: "12px 14px",
-                  fontSize: "14px",
-                  outline: "none",
-                  boxSizing: "border-box",
-                }}
-              />
-            </div>
-
-            <button
-              type="submit"
-              style={{
-                marginTop: "8px",
-                background: "linear-gradient(135deg, #bd2820 0%, #8d1b15 100%)",
-                color: "#ffffff",
-                border: "1px solid rgba(209, 160, 104, 0.3)",
-                borderRadius: "12px",
-                padding: "13px",
-                fontSize: "14px",
-                fontWeight: 800,
-                cursor: "pointer",
-                boxShadow: "0 8px 20px rgba(189, 40, 32, 0.35)",
-              }}
-            >
-              🔓 {tr("Acessar Nuvem R2", "Open R2 Cloud")}
-            </button>
-          </form>
-        </div>
-      </div>
+        title="FAF Cloud Storage"
+        eyebrow={`🔒 ${tr("ACESSO RESTRITO · EQUIPE FAF", "RESTRICTED ACCESS · FAF TEAM")}`}
+        subtitle={tr(
+          "Faça login com seu usuário corporativo FAF para gerenciar os arquivos e talhões no Cloudflare R2.",
+          "Sign in with your FAF corporate account to manage files and plots in Cloudflare R2."
+        )}
+        buttonText={`🔓 ${tr("Acessar Nuvem R2", "Open R2 Cloud")}`}
+        userPlaceholder={tr("ex: joaomatos, faf, admin", "e.g. joaomatos, faf, admin")}
+      />
     );
   }
 
@@ -741,46 +599,45 @@ export default function CloudStoragePage() {
       <div
         style={{
           minHeight: "100vh",
-          background: "radial-gradient(ellipse at 50% 0%, #28120e 0%, #160a08 50%, #0a0403 100%)",
+          background: "var(--bg-canvas)",
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
           padding: "24px",
-          fontFamily: "'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif",
-          color: "#fcf9f5",
+          color: "var(--text-primary)",
         }}
       >
         <div
           style={{
-            background: "linear-gradient(150deg, rgba(38, 18, 14, 0.95), rgba(20, 10, 8, 0.98))",
-            border: "1px solid rgba(209, 160, 104, 0.35)",
+            background: "var(--bg-surface)",
+            border: "1px solid var(--border-hairline)",
             borderRadius: "20px",
             padding: "40px 36px",
             maxWidth: "460px",
             width: "100%",
-            boxShadow: "0 25px 60px rgba(0, 0, 0, 0.7)",
+            boxShadow: "var(--shadow-card)",
             textAlign: "center",
           }}
         >
           <span style={{ fontSize: "40px", display: "block", marginBottom: "12px" }}>🔒</span>
-          <h2 style={{ fontSize: "20px", fontWeight: 800, color: "#ffffff", margin: "0 0 10px" }}>
+          <h2 style={{ fontSize: "20px", fontWeight: 800, color: "var(--text-primary)", margin: "0 0 10px" }}>
             {tr("Acesso Restrito à Equipe FAF", "Restricted to the FAF Team")}
           </h2>
-          <p style={{ fontSize: "13.5px", color: "#d4c4b6", margin: "0 0 24px", lineHeight: 1.6 }}>
+          <p style={{ fontSize: "13.5px", color: "var(--text-secondary)", margin: "0 0 24px", lineHeight: 1.6 }}>
             {tr("Olá", "Hello")}, <strong>{userMgmt.loggedUserName}</strong>. {tr("A gestão bruta do Cloudflare R2 é restrita a operadores internos. Acesse seus lotes pelo Portal do Cliente.", "Direct Cloudflare R2 management is restricted to internal operators. Access your lots through the Client Portal.")}
           </p>
           <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
             <a
-              href="https://portal.fafeu.online"
+              href={getSubdomainUrl("https://portal.fafeu.online", locale)}
               style={{
-                background: "linear-gradient(135deg, #d1a068, #a8793e)",
-                color: "#1a0f0d",
+                background: "var(--brand-crimson)",
+                color: "#ffffff",
                 padding: "12px 18px",
-                borderRadius: "10px",
+                borderRadius: "999px",
                 fontSize: "13px",
-                fontWeight: 800,
+                fontWeight: 700,
                 textDecoration: "none",
-                boxShadow: "0 4px 15px rgba(209, 160, 104, 0.3)",
+                boxShadow: "var(--shadow-button)",
               }}
             >
               🌐 {tr("Ir para o Portal do Cliente", "Go to the Client Portal")}
@@ -788,13 +645,13 @@ export default function CloudStoragePage() {
             <button
               onClick={userMgmt.handleLogout}
               style={{
-                background: "var(--bg-surface)",
+                background: "var(--bg-subtle)",
                 border: "1px solid var(--border-strong)",
                 color: "var(--text-primary)",
                 padding: "10px 18px",
-                borderRadius: "8px",
+                borderRadius: "999px",
                 fontSize: "13px",
-                fontWeight: 700,
+                fontWeight: 600,
                 cursor: "pointer",
               }}
             >
@@ -868,7 +725,7 @@ export default function CloudStoragePage() {
           </span>
 
           <a
-            href="https://fafeu.online"
+            href={getSubdomainUrl("https://fafeu.online", locale)}
             style={{
               background: "var(--brand-crimson)",
               color: "#ffffff",

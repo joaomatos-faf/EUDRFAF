@@ -28,10 +28,11 @@ export function PlotIdentificationCard({ form, onUpdate, onNewProcess }: Props) 
           display: "flex",
           justifyContent: "space-between",
           alignItems: "flex-start",
+          flexWrap: "wrap",
           gap: "16px",
           marginBottom: "21px",
           paddingBottom: "18px",
-          borderBottom: "1px solid #e8ede9",
+          borderBottom: "1px solid var(--border-hairline)",
         }}
       >
         <div

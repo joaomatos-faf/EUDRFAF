@@ -160,9 +160,36 @@ export function useTranslation() {
 }
 
 /**
- * Constrói URL com persistência de idioma para links entre subdomínios
+ * Identifica hosts que utilizam navegação interna SPA (sem subdomínios de 2º nível)
+ */
+export function isInternalNavHost(hostname: string): boolean {
+  const host = (hostname || "").toLowerCase();
+  return (
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host.endsWith(".workers.dev") ||
+    host === "teste.fafeu.online" ||
+    host.endsWith(".teste.fafeu.online")
+  );
+}
+
+/**
+ * Constrói URL com persistência de idioma para links entre subdomínios.
+ * Em ambiente de preview (teste.fafeu.online) ou local, usa rotas internas (?view=... / /cloud).
  */
 export function getSubdomainUrl(baseUrl: string, locale: Locale): string {
+  if (typeof window !== "undefined" && isInternalNavHost(window.location.hostname)) {
+    const lower = baseUrl.toLowerCase();
+    const langPrefix = locale === "en" ? "/en" : "";
+    if (lower.includes("cloud.fafeu.online")) return `${langPrefix}/cloud`;
+    if (lower.includes("app.fafeu.online") || lower.includes("preparador.fafeu.online")) return `${langPrefix || "/"}?view=app`;
+    if (lower.includes("portal.fafeu.online") || lower.includes("cliente.fafeu.online")) return `${langPrefix || "/"}?view=portal`;
+    if (lower.includes("contratos.fafeu.online")) return `${langPrefix || "/"}?view=contratos`;
+    if (lower.includes("dashboard.fafeu.online")) return `${langPrefix || "/"}?view=dashboard`;
+    if (lower.includes("verify.fafeu.online")) return `${langPrefix || "/"}?view=verify`;
+    return locale === "en" ? "/en?view=landing" : "/?view=landing";
+  }
+
   const cleanBase = baseUrl.replace(/\/en\/?$/, "").replace(/\/pt\/?$/, "").replace(/\/$/, "");
   if (locale === "en") {
     return `${cleanBase}/en`;

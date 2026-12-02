@@ -32,8 +32,11 @@ export function ContractManagerView({
     setContractCode,
     clientName,
     setClientName,
+    metadata,
+    updateMetadataField,
+    officialPdfFile,
+    setOfficialPdfFile,
     editingContractId,
-    setEditingContractId,
     handleStartEditContract,
     handleCancelEdit,
   } = useContractEditing();
@@ -95,7 +98,9 @@ export function ContractManagerView({
       editingContractId,
       contracts,
       loadContractsAndPlots,
-      handleCancelEdit
+      handleCancelEdit,
+      metadata,
+      officialPdfFile
     );
     return success;
   };
@@ -252,19 +257,15 @@ export function ContractManagerView({
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "2fr 1fr",
-          gap: "32px",
-        }}
-      >
+      <div className="contracts-layout-grid">
         {/* Coluna Esquerda: Formulário de Contrato */}
         <div>
           <ContractForm
             lots={lots}
             contractCode={contractCode}
             clientName={clientName}
+            metadata={metadata}
+            officialPdfFile={officialPdfFile}
             grandTotalHectares={grandTotalHectares}
             totalPlotsCount={totalPlotsCount}
             isSaving={isSaving}
@@ -275,6 +276,9 @@ export function ContractManagerView({
             lotsContainerRef={lotsContainerRef as React.RefObject<HTMLDivElement>}
             onContractCodeChange={setContractCode}
             onClientNameChange={setClientName}
+            onMetadataChange={updateMetadataField}
+            onOfficialPdfChange={setOfficialPdfFile}
+            onApplyExtractedLots={resetLots}
             onSave={handleSave}
             onCancel={handleCancelEdit}
             onAddLot={handleAddLot}

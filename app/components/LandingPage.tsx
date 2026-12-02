@@ -4,11 +4,12 @@ import React, { useState } from "react";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./ui/LanguageToggle";
 import { useTheme } from "@/app/hooks/useTheme";
-import { useTranslation, getSubdomainUrl } from "@/app/hooks/useTranslation";
+import { useTranslation, getSubdomainUrl, isInternalNavHost } from "@/app/hooks/useTranslation";
 
 interface LandingPageProps {
   onOpenFafApp: () => void;
   onOpenClientPortal: () => void;
+  onOpenContracts?: () => void;
   onOpenDashboard?: () => void;
   onOpenCloud?: () => void;
   onOpenVerify?: () => void;
@@ -17,6 +18,7 @@ interface LandingPageProps {
 export function LandingPage({
   onOpenFafApp,
   onOpenClientPortal,
+  onOpenContracts,
   onOpenDashboard,
   onOpenCloud,
   onOpenVerify,
@@ -50,55 +52,43 @@ export function LandingPage({
       href: getSubdomainUrl("https://cloud.fafeu.online", locale),
       action: onOpenCloud || (() => { window.location.href = getSubdomainUrl("https://cloud.fafeu.online", locale); }),
     },
+    {
+      id: "04",
+      tag: tr("CONTRATOS & LOTES", "CONTRACTS & LOTS"),
+      title: tr("Criar e Gerenciar Contratos", "Create & Manage Contracts"),
+      desc: tr(
+        "Cadastre contratos de exportação, anexe o PDF oficial, organize lotes/talhões e publique no Portal do Importador.",
+        "Register export contracts, attach the official PDF, organize lots/plots, and publish to the Importer Portal."
+      ),
+      href: getSubdomainUrl("https://contratos.fafeu.online", locale),
+      action: onOpenContracts,
+    },
   ];
 
   const handleNavClick = (e: React.MouseEvent, action?: () => void) => {
     if (typeof window !== "undefined") {
-      const host = window.location.hostname.toLowerCase();
-      // If in local development (localhost / 127.0.0.1 / workers.dev), intercept and use local SPA state
-      if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".workers.dev")) {
+      // Em desenvolvimento local, workers.dev ou teste.fafeu.online, usa navegação interna SPA
+      if (isInternalNavHost(window.location.hostname) && action) {
         e.preventDefault();
-        action?.();
+        action();
       }
-      // Otherwise, on production (fafeu.online or any subdomain), let the native browser navigation go to the real subdomain href!
     }
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "var(--bg-canvas)",
-        color: "var(--text-primary)",
-        display: "flex",
-        flexDirection: "column",
-        justifyContent: "space-between",
-        padding: "32px 40px",
-        boxSizing: "border-box",
-        transition: "background-color 0.3s ease, color 0.3s ease",
-      }}
-    >
+    <div className="landing-shell">
       {/* Top Floating Header */}
-      <header
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          width: "100%",
-          maxWidth: "1300px",
-          margin: "0 auto",
-        }}
-      >
+      <header className="landing-header">
         <a
-          href="https://fafeu.online"
+          href={getSubdomainUrl("https://fafeu.online", locale)}
           onClick={(e) => handleNavClick(e)}
-          style={{ display: "flex", alignItems: "center", gap: "16px", textDecoration: "none", cursor: "pointer" }}
+          style={{ display: "flex", alignItems: "center", gap: "14px", textDecoration: "none", cursor: "pointer" }}
         >
           <img
             src="/faf-logo-transparent.png"
             alt="FAF Coffees"
             style={{
-              height: "36px",
+              height: "34px",
               width: "auto",
               objectFit: "contain",
               display: "block",
@@ -117,21 +107,22 @@ export function LandingPage({
           </span>
         </a>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+        <div className="landing-header-actions">
           {onOpenDashboard && (
             <a
-              href="https://dashboard.fafeu.online"
+              href={getSubdomainUrl("https://dashboard.fafeu.online", locale)}
               onClick={(e) => handleNavClick(e, onOpenDashboard)}
               style={{
-                fontSize: "13px",
+                fontSize: "12.5px",
                 fontWeight: 600,
                 color: "var(--text-secondary)",
-                padding: "8px 14px",
+                padding: "7px 13px",
                 borderRadius: "999px",
                 background: "var(--bg-subtle)",
                 textDecoration: "none",
                 transition: "all 0.2s ease",
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
               📊 Dashboard
@@ -140,18 +131,19 @@ export function LandingPage({
 
           {onOpenVerify && (
             <a
-              href="https://verify.fafeu.online"
+              href={getSubdomainUrl("https://verify.fafeu.online", locale)}
               onClick={(e) => handleNavClick(e, onOpenVerify)}
               style={{
-                fontSize: "13px",
+                fontSize: "12.5px",
                 fontWeight: 600,
                 color: "var(--text-secondary)",
-                padding: "8px 14px",
+                padding: "7px 13px",
                 borderRadius: "999px",
                 background: "var(--bg-subtle)",
                 textDecoration: "none",
                 transition: "all 0.2s ease",
                 cursor: "pointer",
+                whiteSpace: "nowrap",
               }}
             >
               🔍 {tr("Verificar KML", "Verify KML")}
@@ -159,19 +151,20 @@ export function LandingPage({
           )}
 
           <a
-            href="https://app.fafeu.online"
+            href={getSubdomainUrl("https://app.fafeu.online", locale)}
             onClick={(e) => handleNavClick(e, onOpenFafApp)}
             style={{
-              fontSize: "13px",
+              fontSize: "12.5px",
               fontWeight: 700,
               color: "#ffffff",
               background: "var(--brand-crimson)",
-              padding: "8px 18px",
+              padding: "8px 16px",
               borderRadius: "999px",
               boxShadow: "var(--shadow-button)",
               textDecoration: "none",
               cursor: "pointer",
               transition: "transform 0.15s ease",
+              whiteSpace: "nowrap",
             }}
           >
             {t("nav.accessSystem")}
@@ -187,10 +180,10 @@ export function LandingPage({
         style={{
           width: "100%",
           maxWidth: "1300px",
-          margin: "60px auto",
+          margin: "24px auto",
           display: "flex",
           flexDirection: "column",
-          gap: "40px",
+          gap: "32px",
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
@@ -206,7 +199,7 @@ export function LandingPage({
           </span>
           <h1
             style={{
-              fontSize: "clamp(36px, 4.5vw, 64px)",
+              fontSize: "clamp(30px, 4.5vw, 60px)",
               lineHeight: 1.08,
               fontWeight: 900,
               letterSpacing: "-0.035em",
@@ -229,23 +222,16 @@ export function LandingPage({
                 onClick={(e) => handleNavClick(e, item.action)}
                 onMouseEnter={() => setHoveredIndex(index)}
                 onMouseLeave={() => setHoveredIndex(null)}
+                className="landing-gateway-row"
                 style={{
-                  display: "grid",
-                  gridTemplateColumns: "80px 1fr auto",
-                  alignItems: "center",
-                  gap: "32px",
-                  padding: "36px 0",
-                  borderTop: "1px solid var(--border-hairline)",
                   borderBottom: index === gateways.length - 1 ? "1px solid var(--border-hairline)" : "none",
-                  textDecoration: "none",
-                  cursor: "pointer",
-                  transition: "all 0.25s cubic-bezier(0.16, 1, 0.3, 1)",
-                  opacity: hoveredIndex !== null && !isHovered ? 0.4 : 1,
-                  transform: isHovered ? "translateX(8px)" : "translateX(0)",
+                  opacity: hoveredIndex !== null && !isHovered ? 0.45 : 1,
+                  transform: isHovered ? "translateX(6px)" : "translateX(0)",
                 }}
               >
                 {/* Index Number */}
                 <span
+                  className="landing-gateway-index"
                   style={{
                     fontSize: "20px",
                     fontWeight: 900,

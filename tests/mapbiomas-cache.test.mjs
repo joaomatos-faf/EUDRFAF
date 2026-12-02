@@ -1,25 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { computeGeometryHash } from "../app/lib/eudr.ts";
 
-async function computeGeometryHash(geometry) {
-  const coordsStr = geometry.polygons
-    .map((poly) => poly.map((ring) => ring.map(([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`).join(";")).join("|"))
-    .join("#");
-  const msgUint8 = new TextEncoder().encode(coordsStr);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-}
-
-test("computeGeometryHash gera hash determinístico e consistente", async () => {
+test("computeGeometryHash gera hash SHA-256 determinístico e consistente", async () => {
   const geometry1 = {
     polygons: [
       [
         [
           [-46.987654, -21.123456],
-          [-46.980000, -21.120000],
-          [-46.985000, -21.130000],
+          [-46.98, -21.12],
+          [-46.985, -21.13],
           [-46.987654, -21.123456],
         ],
       ],

@@ -188,16 +188,18 @@ export function usePackageExporter(
       const res = await fetch("/api/r2/publish", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify({
+          plotId: plotCode,
           region: regionKey,
-          plotCode,
-          geoJson: geoJsonStr,
-          metadata: {
-            ...form,
-            areaHectares: calculateAreaHectares(geometry),
-            publishedAt: new Date().toISOString(),
-            publishedBy: loggedUserKey,
-          },
+          producer: form.producer || "",
+          supplier: form.supplier || form.producer || "",
+          farm: form.farm || "",
+          municipality: form.municipality || "",
+          state: form.state || "",
+          area: calculateAreaHectares(geometry),
+          publishedBy: loggedUserKey,
+          geojsonContent: geoJsonStr,
         }),
       });
 

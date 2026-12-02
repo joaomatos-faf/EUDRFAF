@@ -17,23 +17,50 @@ export const ENCRYPTED_PAYLOAD = {
 
 let dynamicMasterList: PlotMasterRecord[] = [];
 
+function decryptMasterListWithKey(rawKey: string): PlotMasterRecord[] {
+  if (!rawKey) return [];
+  try {
+    const secretKey = crypto.createHash("sha256").update(rawKey).digest();
+    const decipher = crypto.createDecipheriv("aes-256-cbc", secretKey, Buffer.from(ENCRYPTED_PAYLOAD.iv, "hex"));
+    let decrypted = decipher.update(ENCRYPTED_PAYLOAD.data, "hex", "utf8");
+    decrypted += decipher.final("utf8");
+    const parsed = JSON.parse(decrypted);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (err) {
+    console.error("Erro ao decriptografar dados de IDPLOT no servidor:", err);
+    return [];
+  }
+}
+
+export async function getMasterListAsync(): Promise<PlotMasterRecord[]> {
+  if (dynamicMasterList.length === 0) {
+    let rawKey = "";
+    try {
+      const cf = await import("cloudflare:workers");
+      const env = cf.env as Record<string, unknown> | undefined;
+      if (env && typeof env.FAF_EUDR_SECRET_KEY === "string" && env.FAF_EUDR_SECRET_KEY.trim()) {
+        rawKey = env.FAF_EUDR_SECRET_KEY.trim();
+      }
+    } catch {}
+    if (!rawKey && typeof process !== "undefined" && process.env?.FAF_EUDR_SECRET_KEY) {
+      rawKey = process.env.FAF_EUDR_SECRET_KEY.trim();
+    }
+    const decoded = decryptMasterListWithKey(rawKey);
+    if (decoded.length > 0) {
+      dynamicMasterList = decoded;
+    }
+  }
+  return dynamicMasterList;
+}
+
 export function getMasterList(): PlotMasterRecord[] {
   if (dynamicMasterList.length === 0) {
     const rawKey =
-      (typeof process !== "undefined" && process.env?.FAF_EUDR_SECRET_KEY) ||
+      (typeof process !== "undefined" && process.env?.FAF_EUDR_SECRET_KEY?.trim()) ||
       "";
-    if (!rawKey) {
-      return [];
-    }
-    try {
-      const secretKey = crypto.createHash("sha256").update(rawKey).digest();
-      const decipher = crypto.createDecipheriv("aes-256-cbc", secretKey, Buffer.from(ENCRYPTED_PAYLOAD.iv, "hex"));
-      let decrypted = decipher.update(ENCRYPTED_PAYLOAD.data, "hex", "utf8");
-      decrypted += decipher.final("utf8");
-      dynamicMasterList = JSON.parse(decrypted);
-    } catch (err) {
-      console.error("Erro ao decriptografar dados de IDPLOT no servidor:", err);
-      dynamicMasterList = [];
+    const decoded = decryptMasterListWithKey(rawKey);
+    if (decoded.length > 0) {
+      dynamicMasterList = decoded;
     }
   }
   return dynamicMasterList;

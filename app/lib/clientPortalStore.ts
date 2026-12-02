@@ -60,8 +60,8 @@ export async function loadPublishedPlotsFromR2(): Promise<PublishedPlotRecord[]>
 export async function savePublishedPlotsToR2(): Promise<boolean> {
   try {
     const jsonStr = JSON.stringify(memoryPublishedStore, null, 2);
-    await uploadToR2(PUBLISHED_R2_INDEX_KEY, jsonStr, "application/json");
-    return true;
+    const res = await uploadToR2(PUBLISHED_R2_INDEX_KEY, jsonStr, "application/json");
+    return Boolean(res?.success);
   } catch (err) {
     console.warn("⚠️ Não foi possível salvar índice de talhões publicados no R2:", err);
     return false;

@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import type { PlotMasterRecord } from "@/app/lib/plotMasterData";
-import { getContracts, ContractRecord } from "@/app/lib/contractStore";
+import type { ContractRecord } from "@/app/lib/contractStore";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./ui/LanguageToggle";
 import { useTheme } from "@/app/hooks/useTheme";
@@ -38,8 +38,8 @@ export default function ExecutiveDashboardView({
     const loadData = async () => {
       try {
         const [resPlots, resContracts] = await Promise.allSettled([
-          fetch("/api/plot-lookup"),
-          fetch("/api/r2/copy-contract"),
+          fetch("/api/plot-lookup", { credentials: "include", cache: "no-store" }),
+          fetch(`/api/r2/copy-contract?t=${Date.now()}`, { credentials: "include", cache: "no-store" }),
         ]);
 
         if (isMounted) {
@@ -55,10 +55,10 @@ export default function ExecutiveDashboardView({
             if (dataContracts.contracts && Array.isArray(dataContracts.contracts)) {
               setContracts(dataContracts.contracts);
             } else {
-              setContracts(getContracts());
+              setContracts([]);
             }
           } else {
-            setContracts(getContracts());
+            setContracts([]);
           }
         }
       } catch (err) {

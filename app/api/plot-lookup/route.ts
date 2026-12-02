@@ -1,41 +1,8 @@
-import crypto from "node:crypto";
-import { ENCRYPTED_PAYLOAD, PlotMasterRecord } from "@/app/lib/plotMasterData";
+import { getMasterListAsync, PlotMasterRecord } from "@/app/lib/plotMasterData";
 import { getAuthenticatedSession } from "@/app/lib/auth";
 
-let dynamicMasterList: PlotMasterRecord[] = [];
-
-async function getCloudflareSecretKey(): Promise<string> {
-  try {
-    const cf = await import("cloudflare:workers");
-    const env = cf.env as Record<string, unknown> | undefined;
-    if (env && typeof env.FAF_EUDR_SECRET_KEY === "string" && env.FAF_EUDR_SECRET_KEY.trim()) {
-      return env.FAF_EUDR_SECRET_KEY.trim();
-    }
-  } catch {}
-  return "";
-}
-
 async function getMasterList(): Promise<PlotMasterRecord[]> {
-  if (dynamicMasterList.length === 0) {
-    const rawKey =
-      (await getCloudflareSecretKey()) ||
-      (typeof process !== "undefined" && process.env?.FAF_EUDR_SECRET_KEY) ||
-      "";
-    if (!rawKey) {
-      return [];
-    }
-    try {
-      const secretKey = crypto.createHash("sha256").update(rawKey).digest();
-      const decipher = crypto.createDecipheriv("aes-256-cbc", secretKey, Buffer.from(ENCRYPTED_PAYLOAD.iv, "hex"));
-      let decrypted = decipher.update(ENCRYPTED_PAYLOAD.data, "hex", "utf8");
-      decrypted += decipher.final("utf8");
-      dynamicMasterList = JSON.parse(decrypted);
-    } catch (err) {
-      console.error("Erro ao decriptografar dados de IDPLOT no servidor:", err);
-      dynamicMasterList = [];
-    }
-  }
-  return dynamicMasterList;
+  return getMasterListAsync();
 }
 
 export async function GET(request: Request) {

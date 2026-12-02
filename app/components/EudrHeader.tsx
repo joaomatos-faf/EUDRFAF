@@ -2,7 +2,7 @@ import React from "react";
 import { ThemeToggle } from "./ThemeToggle";
 import { LanguageToggle } from "./ui/LanguageToggle";
 import { useTheme } from "@/app/hooks/useTheme";
-import { useTranslation, getSubdomainUrl } from "@/app/hooks/useTranslation";
+import { useTranslation, getSubdomainUrl, isInternalNavHost } from "@/app/hooks/useTranslation";
 
 interface EudrHeaderProps {
   isAuthenticated: boolean;
@@ -42,13 +42,10 @@ export function EudrHeader({
 
   const handleNavClick = (e: React.MouseEvent, action?: () => void) => {
     if (typeof window !== "undefined") {
-      const host = window.location.hostname.toLowerCase();
-      // If local dev or workers.dev, perform in-app state switch
-      if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".workers.dev")) {
+      if (isInternalNavHost(window.location.hostname) && action) {
         e.preventDefault();
-        action?.();
+        action();
       }
-      // On production, let standard browser navigation navigate directly to the subdomain!
     }
   };
 
