@@ -415,7 +415,7 @@ export function parseFafContractText(
   }
 
   // 3. Linha de cabeçalho do contrato: Contract Date | Planned Shipping Date | Incoterm | Port of Origin
-  const headerIdx = lines.findIndex((l) => /Contract Date:/i.test(l) && /Incoterm:/i.test(l));
+  const headerIdx = lines.findIndex((l) => /Contract\s+Date\s*:/i.test(l) && /Incoterm\s*:/i.test(l));
   if (headerIdx >= 0 && lines[headerIdx + 1]) {
     const valueLine = lines[headerIdx + 1].replace(/\s*\|\s*/g, " ");
     const dateMatches = valueLine.match(/\b\d{2}\/\d{2}\/\d{4}\b/g) || [];
@@ -437,8 +437,9 @@ export function parseFafContractText(
     if (incotermMatch?.[1]) {
       result.incoterm = incotermMatch[1].toUpperCase();
       result.extractedFields.push("incoterm");
+      const incotermPos = valueLine.toUpperCase().indexOf(incotermMatch[1].toUpperCase());
       const afterIncoterm = valueLine
-        .slice(valueLine.indexOf(incotermMatch[1]) + incotermMatch[1].length)
+        .slice(incotermPos + incotermMatch[1].length)
         .trim();
       if (afterIncoterm && afterIncoterm.length <= 40) {
         result.portOfOrigin = afterIncoterm;
@@ -451,7 +452,7 @@ export function parseFafContractText(
       result.incoterm = incotermFallback[1].toUpperCase();
       result.extractedFields.push("incoterm");
     }
-    const dateFallback = flatText.match(/Contract Date\s*:\s*(\d{2}\/\d{2}\/\d{4})/i);
+    const dateFallback = flatText.match(/Contract\s+Date\s*:\s*(\d{2}\/\d{2}\/\d{4})/i);
     if (dateFallback?.[1]) {
       const iso = parseBrDateToIso(dateFallback[1]);
       if (iso) {
@@ -691,6 +692,14 @@ export function parseFafContractText(
     }
   }
 
+  // 11. Se não houver cliente final explícito no contrato, considerar o mesmo do importador
+  if (!result.finalClient && result.clientName) {
+    result.finalClient = result.clientName;
+    if (!result.extractedFields.includes("finalClient")) {
+      result.extractedFields.push("finalClient");
+    }
+  }
+
   return result;
 }
 
@@ -737,7 +746,12 @@ async function extractPositionedTextWithPdfJs(buffer: ArrayBuffer): Promise<stri
         if (idx > 0) {
           const prev = row.items[idx - 1];
           const gap = it.x - (prev.x + prev.w);
-          lineStr += gap > 38 ? " | " : " ";
+          const isClosingPunct = /^[:;,.]$/.test(it.str.trim());
+          if (gap > 38) {
+            lineStr += " | ";
+          } else if (!isClosingPunct || gap > 12) {
+            lineStr += " ";
+          }
         }
         lineStr += it.str;
       }

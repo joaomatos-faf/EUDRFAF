@@ -143,3 +143,33 @@ test("findBestMatchingClient encontra o cliente interno mais próximo por nome, 
   const unmatched = findBestMatchingClient(["1000 Faces"], INITIAL_EUROPEAN_CLIENTS);
   assert.equal(unmatched, null);
 });
+
+test("parseFafContractText extrai data, incoterm e porto de origem com espaço antes de ':' e usa importador como cliente final quando ausente", () => {
+  const spacedColonAndNoFinalClient = `
+FAF COFFEES - EXPORTACAO
+Consignee: | Buyer:
+BELCO | BELCO S.A.S.
+Contract: FCC26-2001
+Contract Date : | Planned Shipping Date: | Incoterm: | Port of Origin:
+23/11/2026 | FOB | Santos
+Final Client | FAF Code | PO Ref. | Traceability | Marks | Pack KGs | QTY | ICO | Price (USD/lb) | AMOUNT
+FAF-8200 | MOGIANA | RESERVE | Natural 14+ | 60 kg | 5.00 | $2.10 | $1388.91
+Total Vol. | 5.00
+Destination | Antwerp
+Port:
+`;
+  const parsed = parseFafContractText(
+    spacedColonAndNoFinalClient,
+    "FCC26-2001.pdf",
+    INITIAL_EUROPEAN_CLIENTS
+  );
+
+  assert.equal(parsed.contractCode, "FCC26-2001");
+  assert.equal(parsed.clientName, "Belco Sas");
+  assert.equal(parsed.finalClient, "Belco Sas");
+  assert.equal(parsed.contractDate, "2026-11-23");
+  assert.equal(parsed.incoterm, "FOB");
+  assert.equal(parsed.portOfOrigin, "Santos");
+  assert.equal(parsed.destinationPort, "Antwerp");
+  assert.equal(parsed.harvestYear, "2026/2027");
+});

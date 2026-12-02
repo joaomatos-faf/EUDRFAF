@@ -66,11 +66,27 @@ async function resolveRealPlotGeojson(
   return null;
 }
 
+function isTestEnvironmentRequest(request: Request): boolean {
+  try {
+    const host = (new URL(request.url).hostname || "").toLowerCase();
+    return (
+      host === "teste.fafeu.online" ||
+      host.startsWith("teste.") ||
+      host.endsWith(".workers.dev") ||
+      host === "localhost" ||
+      host === "127.0.0.1"
+    );
+  } catch {
+    return false;
+  }
+}
+
 async function processContractLots(
   lots: IncomingLotInput[],
   clientName: string,
   cleanClient: string,
-  cleanContractCode: string
+  cleanContractCode: string,
+  allowMissingGeojson = false
 ): Promise<{ processedLots: ContractLotItem[]; missingPlots: string[] }> {
   await loadPublishedPlotsFromR2();
   const publishedPlots = getPublishedPlots();
@@ -111,6 +127,18 @@ async function processContractLots(
       });
 
       if (!geojsonContent) {
+        if (allowMissingGeojson) {
+          processedPlots.push({
+            plotId,
+            producer: cleanProducer,
+            supplier: cleanSupplier,
+            farm: cleanFarm,
+            hectares,
+            sourceGeojsonKey: "",
+            targetGeojsonKey: "",
+          });
+          continue;
+        }
         missingPlots.push(plotId);
         continue;
       }
@@ -230,11 +258,13 @@ export async function POST(request: Request) {
       );
     }
 
+    const allowMissingGeojson = isTestEnvironmentRequest(request);
     const { processedLots, missingPlots } = await processContractLots(
       lots,
       clientName,
       cleanClient,
-      cleanContractCode
+      cleanContractCode,
+      allowMissingGeojson
     );
 
     if (missingPlots.length > 0) {
@@ -255,6 +285,7 @@ export async function POST(request: Request) {
       createdAt: new Date().toISOString(),
       createdBy,
       ...metadata,
+      finalClient: metadata.finalClient || clientName.trim(),
     };
 
     addContract(record);
@@ -320,11 +351,13 @@ export async function PUT(request: Request) {
     // Carrega índice atual do R2 antes de atualizar para não sobrescrever contratos em cold start
     await loadContractsFromR2();
 
+    const allowMissingGeojson = isTestEnvironmentRequest(request);
     const { processedLots, missingPlots } = await processContractLots(
       lots,
       clientName,
       cleanClient,
-      cleanContractCode
+      cleanContractCode,
+      allowMissingGeojson
     );
 
     if (missingPlots.length > 0) {
@@ -345,6 +378,7 @@ export async function PUT(request: Request) {
       createdAt: new Date().toISOString(),
       createdBy,
       ...metadata,
+      finalClient: metadata.finalClient || clientName.trim(),
     };
 
     updateContract(id, record);

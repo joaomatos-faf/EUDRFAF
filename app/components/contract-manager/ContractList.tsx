@@ -160,6 +160,49 @@ export function ContractList({
                   >
                     {tr("Editar", "Edit")}
                   </button>
+
+                  {c.officialContractKey && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        window.open(
+                          `/api/r2/download?key=${encodeURIComponent(c.officialContractKey!)}&raw=true`,
+                          "_blank",
+                          "noopener,noreferrer"
+                        )
+                      }
+                      title={tr("Visualizar PDF do contrato", "View contract PDF")}
+                      style={{
+                        display: "inline-flex",
+                        alignItems: "center",
+                        gap: "5px",
+                        padding: "6px 10px",
+                        background: "rgba(16, 185, 129, 0.15)",
+                        border: "1px solid rgba(52, 211, 153, 0.35)",
+                        color: "#6ee7b7",
+                        borderRadius: "6px",
+                        cursor: "pointer",
+                        fontSize: "11px",
+                        fontWeight: 600,
+                      }}
+                    >
+                      <svg
+                        width="13"
+                        height="13"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                      <span>PDF</span>
+                    </button>
+                  )}
                   
                   {firstPlotWithKey?.sourceGeojsonKey && (
                     <button

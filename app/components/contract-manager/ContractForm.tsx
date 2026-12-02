@@ -125,8 +125,8 @@ export function ContractForm({
       if (extracted.consignee) {
         onMetadataChange("consignee", extracted.consignee);
       }
-      if (extracted.finalClient) {
-        onMetadataChange("finalClient", extracted.finalClient);
+      if (extracted.finalClient || extracted.clientName) {
+        onMetadataChange("finalClient", extracted.finalClient || extracted.clientName || "");
       }
       if (extracted.shipmentDate) {
         onMetadataChange("shipmentDate", extracted.shipmentDate);
@@ -240,6 +240,21 @@ export function ContractForm({
       setIsParsingPdf(false);
     }
   };
+  const hasPreviewablePdf = Boolean(officialPdfFile || metadata.officialContractKey);
+
+  const handleViewOfficialPdf = () => {
+    if (officialPdfFile) {
+      const objectUrl = URL.createObjectURL(officialPdfFile);
+      window.open(objectUrl, "_blank", "noopener,noreferrer");
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      return;
+    }
+    if (metadata.officialContractKey) {
+      const url = `/api/r2/download?key=${encodeURIComponent(metadata.officialContractKey)}&raw=true`;
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+  };
+
   const isContractCodeDuplicate =
     !editingContractId && contractCode.trim()
       ? contracts.some(
@@ -331,33 +346,72 @@ export function ContractForm({
               )}
             </small>
           </div>
-          <label
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "8px",
-              padding: "8px 14px",
-              borderRadius: "8px",
-              background: "rgba(16, 185, 129, 0.16)",
-              border: "1px solid rgba(52, 211, 153, 0.4)",
-              color: "#6ee7b7",
-              fontSize: "12px",
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            <span>
-              {isParsingPdf
-                ? `⏳ ${tr("Lendo PDF...", "Reading PDF...")}`
-                : `📎 ${officialPdfFile || metadata.officialContractName ? tr("Trocar PDF", "Replace PDF") : tr("Anexar & Ler Contrato PDF", "Attach & Read Contract PDF")}`}
-            </span>
-            <input
-              type="file"
-              accept=".pdf,application/pdf"
-              onChange={handleOfficialPdfSelect}
-              style={{ display: "none" }}
-            />
-          </label>
+          <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+            {hasPreviewablePdf && (
+              <button
+                type="button"
+                onClick={handleViewOfficialPdf}
+                title={tr("Visualizar PDF enviado", "View uploaded PDF")}
+                aria-label={tr("Visualizar PDF enviado", "View uploaded PDF")}
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: "6px",
+                  padding: "8px 12px",
+                  borderRadius: "8px",
+                  background: "rgba(59, 130, 246, 0.16)",
+                  border: "1px solid rgba(96, 165, 250, 0.4)",
+                  color: "#93c5fd",
+                  fontSize: "12px",
+                  fontWeight: 700,
+                  cursor: "pointer",
+                }}
+              >
+                <svg
+                  width="15"
+                  height="15"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+                <span>{tr("Visualizar PDF", "View PDF")}</span>
+              </button>
+            )}
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "8px",
+                padding: "8px 14px",
+                borderRadius: "8px",
+                background: "rgba(16, 185, 129, 0.16)",
+                border: "1px solid rgba(52, 211, 153, 0.4)",
+                color: "#6ee7b7",
+                fontSize: "12px",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              <span>
+                {isParsingPdf
+                  ? `⏳ ${tr("Lendo PDF...", "Reading PDF...")}`
+                  : `📎 ${officialPdfFile || metadata.officialContractName ? tr("Trocar PDF", "Replace PDF") : tr("Anexar & Ler Contrato PDF", "Attach & Read Contract PDF")}`}
+              </span>
+              <input
+                type="file"
+                accept=".pdf,application/pdf"
+                onChange={handleOfficialPdfSelect}
+                style={{ display: "none" }}
+              />
+            </label>
+          </div>
         </div>
 
         {(pdfFeedback || metadata.officialContractName) && (
