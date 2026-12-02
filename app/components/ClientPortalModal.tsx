@@ -907,9 +907,7 @@ export function ClientPortalModal({
                                 >
                                   {details?.harvestYear
                                     ? `${tr("Safra", "Crop")}: ${details.harvestYear}`
-                                    : contract.producer
-                                      ? `${tr("Produtor", "Producer")}: ${contract.producer}`
-                                      : tr("Sincronizado com o Cloudflare R2", "Cloudflare R2 Synchronized")}
+                                    : tr("Sincronizado com o Cloudflare R2", "Cloudflare R2 Synchronized")}
                                   {details?.totalBags ? ` · ${details.totalBags} ${tr("sacas", "bags")}` : ""}
                                   {details?.destinationPort ? ` · ${details.destinationPort}` : ""}
                                 </div>
@@ -1159,7 +1157,7 @@ export function ClientPortalModal({
                                               <div>
                                                 <strong style={{ color: "var(--text-primary)" }}>{plot.plotId}</strong>
                                                 <span style={{ color: "var(--text-secondary)", marginLeft: "8px" }}>
-                                                  {plot.producer} · {plot.farm} · <strong>{Number(plot.hectares || 0).toFixed(2)} ha</strong>
+                                                  · <strong>{Number(plot.hectares || 0).toFixed(2)} ha</strong>
                                                 </span>
                                               </div>
                                               <button
