@@ -152,13 +152,13 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
 
       const data = await res.json();
       if (data.success) {
+        onCancel();
+        await onRefresh();
         alert(
           isEditing
             ? tr(`✅ Contrato ${data.record.contractCode} atualizado com sucesso no Cloudflare R2!`, `✅ Contract ${data.record.contractCode} updated successfully in Cloudflare R2!`)
             : tr(`✅ Contrato ${data.record.contractCode} criado com sucesso no Cloudflare R2!`, `✅ Contract ${data.record.contractCode} created successfully in Cloudflare R2!`)
         );
-        onCancel();
-        onRefresh();
         return true;
       } else {
         throw new Error(data.error || tr("Erro ao salvar contrato.", "Error saving the contract."));
@@ -180,6 +180,7 @@ export function useContractSave(lots: DraftLotItem[], loggedUserKey?: string) {
     try {
       const res = await fetch(`/api/r2/copy-contract?id=${encodeURIComponent(id)}`, {
         method: "DELETE",
+        credentials: "include",
       });
 
       const data = await res.json();

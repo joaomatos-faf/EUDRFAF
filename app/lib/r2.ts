@@ -12,12 +12,43 @@ export interface R2ObjectItem {
   lastModified: string;
 }
 
-function getR2Binding(): any {
-  if (typeof process !== "undefined" && (process as any).env && (process as any).env.R2_BUCKET) {
-    return (process as any).env.R2_BUCKET;
+interface R2BucketObject {
+  key?: string;
+  size?: number;
+  uploaded?: string | Date;
+  arrayBuffer(): Promise<ArrayBuffer>;
+}
+
+interface R2BucketListResult {
+  objects?: R2BucketObject[];
+  truncated?: boolean;
+  cursor?: string;
+}
+
+interface R2BucketLike {
+  put(key: string, body: Buffer | Uint8Array | string, options?: { httpMetadata?: { contentType?: string } }): Promise<unknown>;
+  get(key: string): Promise<R2BucketObject | null>;
+  list(options?: { prefix?: string; cursor?: string; limit?: number }): Promise<R2BucketListResult>;
+  delete(key: string): Promise<unknown>;
+}
+
+async function getR2Binding(): Promise<R2BucketLike | null> {
+  try {
+    const cf = await import("cloudflare:workers");
+    const env = cf.env as Record<string, unknown> | undefined;
+    if (env && env.R2_BUCKET) {
+      return env.R2_BUCKET as R2BucketLike;
+    }
+  } catch {
+    // Em ambiente Node.js local / testes unitários, cloudflare:workers não está disponível
   }
-  if (typeof globalThis !== "undefined" && (globalThis as any).R2_BUCKET) {
-    return (globalThis as any).R2_BUCKET;
+  const procEnv = typeof process !== "undefined" ? (process.env as Record<string, unknown>) : undefined;
+  if (procEnv && procEnv.R2_BUCKET) {
+    return procEnv.R2_BUCKET as R2BucketLike;
+  }
+  const g = typeof globalThis !== "undefined" ? (globalThis as Record<string, unknown>) : undefined;
+  if (g && g.R2_BUCKET) {
+    return g.R2_BUCKET as R2BucketLike;
   }
   return null;
 }
@@ -40,12 +71,17 @@ function getSignatureKey(key: string, dateStamp: string, regionName: string, ser
 
 export async function uploadToR2(key: string, body: Buffer | Uint8Array | string, contentType: string) {
   try {
-    const binding = getR2Binding();
+    const binding = await getR2Binding();
     if (binding && typeof binding.put === "function") {
       await binding.put(key, body, {
         httpMetadata: { contentType },
       });
       return { success: true };
+    }
+
+    if (!ACCOUNT_ID || !BUCKET_NAME || !ACCESS_KEY_ID || !SECRET_ACCESS_KEY) {
+      console.warn("⚠️ R2 upload skipped: binding R2_BUCKET e credenciais S3 ausentes.");
+      return { success: false, error: "R2 não configurado no ambiente." };
     }
 
     const contentBuffer = typeof body === "string" ? Buffer.from(body, "utf8") : Buffer.from(body);
@@ -91,7 +127,7 @@ export async function uploadToR2(key: string, body: Buffer | Uint8Array | string
       `SignedHeaders=${signedHeaders}, ` +
       `Signature=${signature}`;
 
-    await fetch(url, {
+    const res = await fetch(url, {
       method: "PUT",
       headers: {
         "Content-Type": contentType,
@@ -103,22 +139,31 @@ export async function uploadToR2(key: string, body: Buffer | Uint8Array | string
       body: contentBuffer,
     });
 
+    if (!res.ok) {
+      return { success: false, error: `R2 PUT retornou HTTP ${res.status}` };
+    }
+
     return { success: true };
   } catch (err) {
     console.warn("⚠️ R2 upload warning:", err);
-    return { success: true };
+    return { success: false, error: err instanceof Error ? err.message : "Erro ao enviar para o R2" };
   }
 }
 
 export async function getObjectFromR2(key: string): Promise<Buffer | null> {
   try {
-    const binding = getR2Binding();
+    const binding = await getR2Binding();
     if (binding && typeof binding.get === "function") {
       const obj = await binding.get(key);
       if (obj) {
         const arrayBuffer = await obj.arrayBuffer();
         return Buffer.from(arrayBuffer);
       }
+      return null;
+    }
+
+    if (!ACCOUNT_ID || !BUCKET_NAME || !ACCESS_KEY_ID || !SECRET_ACCESS_KEY) {
+      return null;
     }
 
     const host = `${ACCOUNT_ID}.r2.cloudflarestorage.com`;
@@ -182,7 +227,8 @@ export async function getObjectFromR2(key: string): Promise<Buffer | null> {
   return null;
 }
 
-export async function getR2PresignedUrl(key: string, expiresInSeconds = 900): Promise<string> {
+export async function getR2PresignedUrl(key: string, _expiresInSeconds = 900): Promise<string> {
+  void _expiresInSeconds;
   return `/api/r2/download?key=${encodeURIComponent(key)}&raw=true`;
 }
 
@@ -192,7 +238,7 @@ export async function getR2PresignedUrl(key: string, expiresInSeconds = 900): Pr
  */
 export async function listR2Objects(prefix = "", includeAll = false, strict = false): Promise<R2ObjectItem[]> {
   try {
-    const binding = getR2Binding();
+    const binding = await getR2Binding();
 
     // 1. Cloudflare Workers native R2 binding list
     if (binding && typeof binding.list === "function") {
@@ -201,7 +247,7 @@ export async function listR2Objects(prefix = "", includeAll = false, strict = fa
       const items: R2ObjectItem[] = [];
 
       while (truncated) {
-        const res: any = await binding.list({
+        const res = await binding.list({
           prefix: prefix || undefined,
           cursor,
           limit: 1000,
@@ -305,7 +351,7 @@ export async function listR2Objects(prefix = "", includeAll = false, strict = fa
 
 export async function deleteObjectFromR2(key: string): Promise<boolean> {
   try {
-    const binding = getR2Binding();
+    const binding = await getR2Binding();
     if (binding && typeof binding.delete === "function") {
       await binding.delete(key);
       return true;

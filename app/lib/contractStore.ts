@@ -78,8 +78,8 @@ export async function loadContractsFromR2(): Promise<ContractRecord[]> {
 export async function saveContractsToR2(): Promise<boolean> {
   try {
     const jsonStr = JSON.stringify(memoryContractsStore, null, 2);
-    await uploadToR2(R2_INDEX_KEY, jsonStr, "application/json");
-    return true;
+    const res = await uploadToR2(R2_INDEX_KEY, jsonStr, "application/json");
+    return Boolean(res?.success);
   } catch (err) {
     console.warn("⚠️ Não foi possível salvar o índice de contratos no R2:", err);
     return false;

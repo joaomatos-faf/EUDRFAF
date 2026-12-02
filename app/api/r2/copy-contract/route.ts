@@ -289,7 +289,13 @@ export async function POST(request: Request) {
     };
 
     addContract(record);
-    await saveContractsToR2();
+    const saved = await saveContractsToR2();
+    if (!saved) {
+      return Response.json(
+        { error: "Falha ao gravar o índice de contratos no Cloudflare R2. Verifique o binding R2_BUCKET." },
+        { status: 500 }
+      );
+    }
 
     return new Response(
       JSON.stringify({
@@ -382,7 +388,13 @@ export async function PUT(request: Request) {
     };
 
     updateContract(id, record);
-    await saveContractsToR2();
+    const saved = await saveContractsToR2();
+    if (!saved) {
+      return Response.json(
+        { error: "Falha ao atualizar o índice de contratos no Cloudflare R2. Verifique o binding R2_BUCKET." },
+        { status: 500 }
+      );
+    }
 
     return new Response(
       JSON.stringify({
@@ -426,7 +438,10 @@ export async function GET(request: Request) {
 
     return new Response(JSON.stringify({ contracts: visibleContracts }), {
       status: 200,
-      headers: { "Content-Type": "application/json", "Cache-Control": "no-cache" },
+      headers: {
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store, no-cache, must-revalidate",
+      },
     });
   } catch (error) {
     const msg = error instanceof Error ? error.message : "Erro ao carregar contratos.";
