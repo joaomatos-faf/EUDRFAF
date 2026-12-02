@@ -12,9 +12,17 @@ export interface ExtractedContractLot {
   poRef?: string;
 }
 
+export interface ClientMatchResult {
+  matchedName: string;
+  matchedCountry?: string;
+  score: number;
+  matchedFrom: string;
+}
+
 export interface ExtractedPdfContractData extends ContractMetadata {
   contractCode?: string;
   clientName?: string;
+  matchedClient?: ClientMatchResult;
   lots: ExtractedContractLot[];
   rawTextLength: number;
   extractedFields: string[];
@@ -44,11 +52,182 @@ const KNOWN_COFFEE_REGIONS = [
   "PARANÁ",
 ];
 
+const CLIENT_STOPWORDS = new Set([
+  "SAS",
+  "SA",
+  "SRL",
+  "GMBH",
+  "LTD",
+  "LIMITED",
+  "DOO",
+  "CO",
+  "INC",
+  "LLC",
+  "BV",
+  "AB",
+  "AG",
+  "SPA",
+  "COFFEE",
+  "CAFE",
+  "CAFES",
+  "CAFFE",
+  "ROASTERS",
+  "ROASTERY",
+  "ROAST",
+  "COMPANY",
+  "LAB",
+  "DE",
+  "DEL",
+  "DU",
+  "THE",
+  "LES",
+  "LE",
+  "HAND",
+  "ROASTED",
+]);
+
 function normalizeAscii(str: string): string {
   return str
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
     .toUpperCase();
+}
+
+function normalizeClientTokens(name: string): string[] {
+  return normalizeAscii(name)
+    .replace(/[^A-Z0-9\s]/g, " ")
+    .split(/\s+/)
+    .filter((t) => t.length >= 2 && !CLIENT_STOPWORDS.has(t));
+}
+
+function normalizeClientFull(name: string): string {
+  return normalizeAscii(name)
+    .replace(/[^A-Z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function levenshteinDistance(a: string, b: string): number {
+  const m = a.length;
+  const n = b.length;
+  if (m === 0) return n;
+  if (n === 0) return m;
+  const prev = new Array<number>(n + 1);
+  const curr = new Array<number>(n + 1);
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    curr[0] = i;
+    for (let j = 1; j <= n; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      curr[j] = Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost);
+    }
+    for (let j = 0; j <= n; j++) prev[j] = curr[j];
+  }
+  return prev[n];
+}
+
+function stringSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  const maxLen = Math.max(a.length, b.length);
+  if (maxLen === 0) return 0;
+  return 1 - levenshteinDistance(a, b) / maxLen;
+}
+
+/**
+ * Compara os nomes extraídos do PDF (Buyer, Consignee, Final Client) com a lista interna de clientes
+ * e retorna o cliente interno que melhor se aproxima (correspondência exata, por tokens ou fuzzy).
+ */
+export function findBestMatchingClient(
+  candidates: Array<string | undefined>,
+  internalClients: Array<{ name: string; country?: string }>,
+  fullContractText = ""
+): ClientMatchResult | null {
+  const cleanCandidates = candidates
+    .map((c) => (c || "").trim())
+    .filter((c) => c.length >= 2);
+  if (cleanCandidates.length === 0 || internalClients.length === 0) return null;
+
+  const normContractText = normalizeAscii(fullContractText);
+  let best: ClientMatchResult | null = null;
+
+  for (const rawCandidate of cleanCandidates) {
+    const candFull = normalizeClientFull(rawCandidate);
+    const candTokens = normalizeClientTokens(rawCandidate);
+    const candCore = candTokens.join(" ") || candFull;
+
+    for (const client of internalClients) {
+      const targetFull = normalizeClientFull(client.name);
+      const targetTokens = normalizeClientTokens(client.name);
+      const targetCore = targetTokens.join(" ") || targetFull;
+
+      let score = 0;
+
+      if (candFull === targetFull) {
+        score = 1.0;
+      } else if (candCore === targetCore && candCore.length >= 3) {
+        score = 0.96;
+      } else if (
+        (candCore.length >= 4 && targetCore.includes(candCore)) ||
+        (targetCore.length >= 4 && candCore.includes(targetCore))
+      ) {
+        const ratio = Math.min(candCore.length, targetCore.length) / Math.max(candCore.length, targetCore.length);
+        score = 0.78 + ratio * 0.16;
+      } else {
+        // Similaridade por interseção de tokens + distância de Levenshtein por token
+        let tokenHits = 0;
+        for (const ct of candTokens) {
+          let bestTokenSim = 0;
+          for (const tt of targetTokens) {
+            if (ct === tt) {
+              bestTokenSim = 1;
+              break;
+            }
+            const sim = stringSimilarity(ct, tt);
+            if (sim > bestTokenSim) bestTokenSim = sim;
+          }
+          if (bestTokenSim >= 0.78) {
+            tokenHits += bestTokenSim;
+          }
+        }
+        const denom = Math.max(candTokens.length, targetTokens.length, 1);
+        const tokenScore = tokenHits / denom;
+        const fullSim = stringSimilarity(candCore, targetCore);
+        score = Math.max(tokenScore * 0.92, fullSim * 0.9);
+      }
+
+      // Pequeno bônus de desempate se o país do cliente interno aparecer no texto do contrato (ex: Julius Meinl Austria vs Italy)
+      if (score >= 0.55 && client.country && normContractText) {
+        const normCountry = normalizeAscii(client.country);
+        const countryAliases: Record<string, string[]> = {
+          AUSTRIA: ["AUSTRIA", "WIEN", "VIENNA"],
+          ITALIA: ["ITALIA", "ITALY", "MILANO", "GENOVA", "TRIESTE"],
+          FRANCA: ["FRANCA", "FRANCE", "PARIS", "BORDEAUX", "LE HAVRE"],
+          ALEMANHA: ["ALEMANHA", "GERMANY", "BERLIN", "HAMBURG"],
+          SUECIA: ["SUECIA", "SWEDEN", "STOCKHOLM", "GOTHENBURG"],
+          SUICA: ["SUICA", "SWITZERLAND", "GENEVA", "ZURICH"],
+          "REINO UNIDO": ["UK", "UNITED KINGDOM", "LONDON", "ENGLAND"],
+          IRLANDA: ["IRELAND", "DUBLIN"],
+          PORTUGAL: ["PORTUGAL", "LISBOA", "LISBON", "PORTO"],
+        };
+        const aliases = countryAliases[normCountry] || [normCountry];
+        if (aliases.some((alias) => normContractText.includes(alias))) {
+          score = Math.min(1.0, score + 0.04);
+        }
+      }
+
+      if (score >= 0.6 && (!best || score > best.score)) {
+        best = {
+          matchedName: client.name,
+          matchedCountry: client.country,
+          score: Number(score.toFixed(3)),
+          matchedFrom: rawCandidate,
+        };
+      }
+    }
+  }
+
+  return best;
 }
 
 function parseBrDateToIso(raw: string): string | undefined {
@@ -93,7 +272,10 @@ function detectRegionFromTraceability(text: string): string {
   return "GERAL";
 }
 
-function extractProducerAndFarmHints(traceabilityLines: string[], detectedRegion: string): { producerHint?: string; farmHint?: string } {
+function extractProducerAndFarmHints(
+  traceabilityLines: string[],
+  detectedRegion: string
+): { producerHint?: string; farmHint?: string } {
   const ignoredTokens = new Set([
     "TBD",
     "RESERVE",
@@ -117,8 +299,11 @@ function extractProducerAndFarmHints(traceabilityLines: string[], detectedRegion
     if (!line || line.length < 3) continue;
     const upper = normalizeAscii(line);
     if (ignoredTokens.has(upper)) continue;
-    // Ignora descrições puras de processo/peneira/variedade (ex: "Natural 14+", "Anaerobic natural 15+ Catucai 2SL")
-    if (/\b(14\+|15\+|16\+|17\+|18\+|SCREEN|PENEIRA|CATUCAI|CATUAI|BOURBON|MUNDO NOVO|ARARA|ANAEROBIC|NATURAL|WASHED|CD|FERMENTED)\b/i.test(upper)) {
+    if (
+      /\b(14\+|15\+|16\+|17\+|18\+|SCREEN|PENEIRA|CATUCAI|CATUAI|BOURBON|MUNDO NOVO|ARARA|ANAEROBIC|NATURAL|WASHED|CD|FERMENTED)\b/i.test(
+        upper
+      )
+    ) {
       continue;
     }
     candidates.push(line);
@@ -126,7 +311,6 @@ function extractProducerAndFarmHints(traceabilityLines: string[], detectedRegion
 
   if (candidates.length === 0) return {};
   if (candidates.length === 1) {
-    // Se for uma única palavra em maiúsculas (ex: CURUPIRA), pode ser fazenda ou lote/produtor
     const only = candidates[0];
     if (only === only.toUpperCase() && !only.includes(" ")) {
       return { farmHint: only, producerHint: only };
@@ -140,18 +324,20 @@ function extractProducerAndFarmHints(traceabilityLines: string[], detectedRegion
 }
 
 /**
- * Parser estruturado para contratos oficiais da FAF Coffees (layout Odoo/PDF e contratos genéricos).
- * Puro e testável em Node.js e Browser.
+ * Parser estruturado para contratos oficiais da FAF Coffees (layout Odoo/PDF lado a lado ou empilhado).
+ * Aceita lista interna opcional de clientes para selecionar automaticamente a melhor correspondência.
  */
-export function parseFafContractText(rawText: string, fileName?: string): ExtractedPdfContractData {
-  const normalized = rawText
-    .replace(/\r\n/g, "\n")
-    .replace(/\r/g, "\n");
+export function parseFafContractText(
+  rawText: string,
+  fileName?: string,
+  internalClients?: Array<{ name: string; country?: string }>
+): ExtractedPdfContractData {
+  const normalized = rawText.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
   const lines = normalized
     .split("\n")
-    .map((l) => l.replace(/\s+/g, " ").trim())
+    .map((l) => l.replace(/[ \t]+/g, " ").trim())
     .filter(Boolean);
-  const flatText = lines.join(" ");
+  const flatText = lines.join(" ").replace(/\s*\|\s*/g, " ");
 
   const result: ExtractedPdfContractData = {
     officialContractName: fileName,
@@ -166,41 +352,72 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
   // 1. Código do Contrato (ex: "Contract: FCC26-1328", "FAF-CA-2026-001")
   const contractMatch =
     normalized.match(/Contract\s*:\s*([A-Z0-9][A-Z0-9\-/]{3,28})/i) ||
-    normalized.match(/(?:Contrato\s*(?:N[ºo°.]?)?|Contract\s*(?:No\.?|Number|#))\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-/]{3,28})/i);
+    normalized.match(
+      /(?:Contrato\s*(?:N[ºo°.]?)?|Contract\s*(?:No\.?|Number|#))\s*[:\-]?\s*([A-Z0-9][A-Z0-9\-/]{3,28})/i
+    );
   if (contractMatch?.[1]) {
     result.contractCode = contractMatch[1].trim().toUpperCase();
     result.extractedFields.push("contractCode");
   }
 
-  // 2. Buyer / Consignee (Cliente principal do contrato)
-  const buyerIdx = lines.findIndex((l) => /^Buyer\s*:/i.test(l));
-  if (buyerIdx >= 0) {
-    const inline = lines[buyerIdx].replace(/^Buyer\s*:/i, "").trim();
-    const buyerName = inline || lines[buyerIdx + 1] || "";
-    if (buyerName && !/^(Consignee|Contract|FAF COFFEES)/i.test(buyerName)) {
-      result.clientName = buyerName.trim();
-      result.extractedFields.push("clientName");
-    }
-  }
-
-  const consigneeIdx = lines.findIndex((l) => /^Consignee\s*:/i.test(l));
-  if (consigneeIdx >= 0) {
-    const inline = lines[consigneeIdx].replace(/^Consignee\s*:/i, "").trim();
-    const consigneeName = inline || lines[consigneeIdx + 1] || "";
-    if (consigneeName && !/^(Buyer|Contract|FAF COFFEES)/i.test(consigneeName)) {
-      result.consignee = consigneeName.trim();
-      if (!result.clientName) {
-        result.clientName = consigneeName.trim();
+  // 2. Buyer / Consignee (suporta layout lado a lado "Consignee: | Buyer:" do PDF.js E layout empilhado)
+  const sideBySideIdx = lines.findIndex((l) => /Consignee\s*:/i.test(l) && /Buyer\s*:/i.test(l));
+  if (sideBySideIdx >= 0 && lines[sideBySideIdx + 1]) {
+    const nextLine = lines[sideBySideIdx + 1];
+    if (nextLine.includes("|")) {
+      const [leftCol, rightCol] = nextLine.split("|").map((s) => s.trim());
+      if (leftCol) {
+        result.consignee = leftCol;
+        result.extractedFields.push("consignee");
+      }
+      if (rightCol) {
+        result.clientName = rightCol;
+        result.extractedFields.push("clientName");
+      } else if (leftCol) {
+        result.clientName = leftCol;
         result.extractedFields.push("clientName");
       }
-      result.extractedFields.push("consignee");
+    } else {
+      // Se não houve separador "|", tenta detectar nome duplicado (ex: "1000 Faces 1000 Faces")
+      const words = nextLine.split(" ");
+      const half = Math.floor(words.length / 2);
+      const firstHalf = words.slice(0, half).join(" ");
+      const secondHalf = words.slice(half).join(" ");
+      const resolved = words.length >= 2 && firstHalf.toLowerCase() === secondHalf.toLowerCase() ? firstHalf : nextLine;
+      result.consignee = resolved;
+      result.clientName = resolved;
+      result.extractedFields.push("consignee", "clientName");
+    }
+  } else {
+    const buyerIdx = lines.findIndex((l) => /^Buyer\s*:/i.test(l));
+    if (buyerIdx >= 0) {
+      const inline = lines[buyerIdx].replace(/^Buyer\s*:/i, "").replace(/\|/g, "").trim();
+      const buyerName = inline || (lines[buyerIdx + 1] || "").split("|")[0].trim();
+      if (buyerName && !/^(Consignee|Contract|FAF COFFEES)/i.test(buyerName)) {
+        result.clientName = buyerName;
+        result.extractedFields.push("clientName");
+      }
+    }
+
+    const consigneeIdx = lines.findIndex((l) => /^Consignee\s*:/i.test(l));
+    if (consigneeIdx >= 0) {
+      const inline = lines[consigneeIdx].replace(/^Consignee\s*:/i, "").replace(/\|/g, "").trim();
+      const consigneeName = inline || (lines[consigneeIdx + 1] || "").split("|")[0].trim();
+      if (consigneeName && !/^(Buyer|Contract|FAF COFFEES)/i.test(consigneeName)) {
+        result.consignee = consigneeName;
+        if (!result.clientName) {
+          result.clientName = consigneeName;
+          result.extractedFields.push("clientName");
+        }
+        result.extractedFields.push("consignee");
+      }
     }
   }
 
   // 3. Linha de cabeçalho do contrato: Contract Date | Planned Shipping Date | Incoterm | Port of Origin
   const headerIdx = lines.findIndex((l) => /Contract Date:/i.test(l) && /Incoterm:/i.test(l));
   if (headerIdx >= 0 && lines[headerIdx + 1]) {
-    const valueLine = lines[headerIdx + 1];
+    const valueLine = lines[headerIdx + 1].replace(/\s*\|\s*/g, " ");
     const dateMatches = valueLine.match(/\b\d{2}\/\d{2}\/\d{4}\b/g) || [];
     if (dateMatches[0]) {
       const iso = parseBrDateToIso(dateMatches[0]);
@@ -220,8 +437,9 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
     if (incotermMatch?.[1]) {
       result.incoterm = incotermMatch[1].toUpperCase();
       result.extractedFields.push("incoterm");
-      // Porto de origem costuma vir logo após o Incoterm na mesma linha
-      const afterIncoterm = valueLine.slice(valueLine.indexOf(incotermMatch[1]) + incotermMatch[1].length).trim();
+      const afterIncoterm = valueLine
+        .slice(valueLine.indexOf(incotermMatch[1]) + incotermMatch[1].length)
+        .trim();
       if (afterIncoterm && afterIncoterm.length <= 40) {
         result.portOfOrigin = afterIncoterm;
         result.extractedFields.push("portOfOrigin");
@@ -241,17 +459,30 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
         result.extractedFields.push("contractDate");
       }
     }
+    const originFallback = flatText.match(/Port\s*of\s*Origin\s*:\s*([A-Za-zÀ-ÿ\s\-]{2,35})/i);
+    if (originFallback?.[1]) {
+      result.portOfOrigin = originFallback[1].trim();
+      result.extractedFields.push("portOfOrigin");
+    }
   }
 
-  // 4. Destination Port (Página 2: "Destination Port:\nHouston" ou inline)
-  const destIdx = lines.findIndex((l) => /^Destination\s*(?:Port)?\s*:?$/i.test(l) || /^Destination\s+Port\s*:/i.test(l));
+  // 4. Destination Port (suporta "Destination | Houston\nPort:" do PDF.js E "Destination Port:\nHouston")
+  const destIdx = lines.findIndex(
+    (l) => /^Destination\b/i.test(l) && (/Port/i.test(l) || (lines[lines.indexOf(l) + 1] && /^Port\s*:?/i.test(lines[lines.indexOf(l) + 1])) || l.includes("|"))
+  );
   if (destIdx >= 0) {
-    let destVal = lines[destIdx].replace(/^Destination\s*(?:Port)?\s*:?\s*/i, "").trim();
+    const destLine = lines[destIdx];
+    let destVal = "";
+    if (destLine.includes("|")) {
+      destVal = destLine.split("|").slice(1).join(" ").trim();
+    } else {
+      destVal = destLine.replace(/^Destination\s*(?:Port)?\s*:?\s*/i, "").trim();
+    }
     if (!destVal && lines[destIdx + 1]) {
       if (/^Port\s*:?$/i.test(lines[destIdx + 1]) && lines[destIdx + 2]) {
-        destVal = lines[destIdx + 2].trim();
+        destVal = lines[destIdx + 2].replace(/\|/g, "").trim();
       } else {
-        destVal = lines[destIdx + 1].trim();
+        destVal = lines[destIdx + 1].replace(/^Port\s*:?\s*/i, "").replace(/\|/g, "").trim();
       }
     }
     if (destVal && !/^(Conditions|Payment|Documents)/i.test(destVal)) {
@@ -259,7 +490,9 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
       result.extractedFields.push("destinationPort");
     }
   } else {
-    const portMatch = flatText.match(/(?:Destination\s*Port|Port\s*of\s*Destination|Porto\s*de\s*Destino)\s*[:\-]\s*([A-Za-zÀ-ÿ0-9,\s\-]{2,40})/i);
+    const portMatch = flatText.match(
+      /(?:Destination\s*Port|Port\s*of\s*Destination|Porto\s*de\s*Destino)\s*[:\-]\s*([A-Za-zÀ-ÿ0-9,\s\-]{2,40})/i
+    );
     if (portMatch?.[1]) {
       result.destinationPort = portMatch[1].trim().replace(/[.;]+$/, "");
       result.extractedFields.push("destinationPort");
@@ -267,25 +500,25 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
   }
 
   // 5. Documents (Página 2)
-  const docsMatch = normalized.match(/Documents\s+([^\n]+(?:\n(?!(?:Seller:|Buyer:|Payment))[^\n]+)?)/i);
+  const docsMatch = normalized.match(/Documents\s*(?:\|\s*)?([^\n]+(?:\n(?!(?:Seller:|Buyer:|Payment))[^\n]+)?)/i);
   if (docsMatch?.[1]) {
-    result.requiredDocuments = docsMatch[1].replace(/\s+/g, " ").trim();
+    result.requiredDocuments = docsMatch[1].replace(/\s*\|\s*/g, " ").replace(/\s+/g, " ").trim();
     result.extractedFields.push("requiredDocuments");
   }
 
   // 6. Extração automática dos Lotes (linhas com FAF-XXXX na tabela do contrato)
+  const cleanedForLots = normalized.replace(/\s*\|\s*/g, " ");
   const lotCodeRegex = /\b(FAF-\d{3,6}[A-Z0-9\-]*)\b/g;
   const lotPositions: Array<{ code: string; start: number; end: number }> = [];
   let lotMatch: RegExpExecArray | null;
-  while ((lotMatch = lotCodeRegex.exec(normalized)) !== null) {
+  while ((lotMatch = lotCodeRegex.exec(cleanedForLots)) !== null) {
     lotPositions.push({ code: lotMatch[1].toUpperCase(), start: lotMatch.index, end: lotMatch.index + lotMatch[0].length });
   }
 
-  // Encontra o início da tabela de itens para captar Final Client antes do primeiro FAF-XXXX
-  const amountHeaderMatch = normalized.match(/AMOUNT\s*\n/i);
+  const amountHeaderMatch = cleanedForLots.match(/AMOUNT\s*\n/i);
   const tableStart = amountHeaderMatch ? (amountHeaderMatch.index || 0) + amountHeaderMatch[0].length : 0;
-  const totalVolMatch = normalized.match(/Total\s*Vol\.?/i);
-  const tableEnd = totalVolMatch?.index ?? normalized.length;
+  const totalVolMatch = cleanedForLots.match(/Total\s*Vol\.?/i);
+  const tableEnd = totalVolMatch?.index ?? cleanedForLots.length;
 
   let lastFinalClient = "";
 
@@ -293,11 +526,9 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
     const curr = lotPositions[i];
     if (curr.start >= tableEnd) break;
 
-    // Bloco anterior ao FAF Code (pode conter o Final Client desta linha)
     const prevBoundary = i === 0 ? tableStart : lotPositions[i - 1].end;
-    const beforeBlock = normalized.slice(prevBoundary, curr.start);
+    const beforeBlock = cleanedForLots.slice(prevBoundary, curr.start);
 
-    // Se houver preço ($X.XX) no bloco anterior, o Final Client desta linha começa logo após o último $X.XX da linha anterior
     let clientCandidate = beforeBlock;
     const lastPriceMatches = [...beforeBlock.matchAll(/\$[\d.,]+/g)];
     if (lastPriceMatches.length > 0) {
@@ -308,15 +539,18 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
       .replace(/\s+/g, " ")
       .replace(/^[\s\-|,]+|[\s\-|,]+$/g, "")
       .trim();
-    if (cleanClientCandidate && cleanClientCandidate.length >= 2 && cleanClientCandidate.length <= 80 && !/^(Final Client|FAF|Code|PO Ref)/i.test(cleanClientCandidate)) {
+    if (
+      cleanClientCandidate &&
+      cleanClientCandidate.length >= 2 &&
+      cleanClientCandidate.length <= 80 &&
+      !/^(Final Client|FAF|Code|PO Ref)/i.test(cleanClientCandidate)
+    ) {
       lastFinalClient = cleanClientCandidate;
     }
 
-    // Bloco posterior ao FAF Code até o próximo FAF Code (ou Total Vol.)
     const nextBoundary = i + 1 < lotPositions.length ? Math.min(lotPositions[i + 1].start, tableEnd) : tableEnd;
-    const afterBlock = normalized.slice(curr.end, nextBoundary);
+    const afterBlock = cleanedForLots.slice(curr.end, nextBoundary);
 
-    // Extrai Pack KGs (ex: "60 kg") e QTY (ex: "2.00")
     let packKg = 60;
     let bags = 0;
     const packQtyMatch = afterBlock.match(/(\d+(?:[.,]\d+)?)\s*kg\s+(\d+(?:[.,]\d+)?)/i);
@@ -413,7 +647,16 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
     result.extractedFields.push("harvestYear");
   } else if (result.contractDate) {
     const yr = Number(result.contractDate.slice(0, 4));
+    const mo = Number(result.contractDate.slice(5, 7));
     if (yr >= 2024 && yr <= 2035) {
+      // Safra cafeeira brasileira inicia em maio/junho: jan-abr pertence à safra (yr-1)/yr
+      result.harvestYear = mo >= 1 && mo <= 4 ? `${yr - 1}/${yr}` : `${yr}/${yr + 1}`;
+      result.extractedFields.push("harvestYear");
+    }
+  } else if (result.contractCode) {
+    const codeYearMatch = result.contractCode.match(/FCC(\d{2})-/i);
+    if (codeYearMatch?.[1]) {
+      const yr = 2000 + Number(codeYearMatch[1]);
       result.harvestYear = `${yr}/${yr + 1}`;
       result.extractedFields.push("harvestYear");
     }
@@ -432,11 +675,28 @@ export function parseFafContractText(rawText: string, fileName?: string): Extrac
     result.extractedFields.push("ddsReferenceNumber");
   }
 
+  // 10. Correspondência inteligente com a lista interna de clientes (Buyer > Consignee > Final Client)
+  if (internalClients && internalClients.length > 0) {
+    const matched = findBestMatchingClient(
+      [result.clientName, result.consignee, result.finalClient],
+      internalClients,
+      flatText
+    );
+    if (matched) {
+      result.matchedClient = matched;
+      result.clientName = matched.matchedName;
+      if (!result.extractedFields.includes("clientName")) {
+        result.extractedFields.push("clientName");
+      }
+    }
+  }
+
   return result;
 }
 
 /**
- * Extrai texto posicionado de todas as páginas de um PDF usando PDF.js (suporta CMap/UTF-16/Odoo/Word)
+ * Extrai texto posicionado de todas as páginas de um PDF usando PDF.js,
+ * preservando colunas separadas por " | " quando há grande espaçamento horizontal.
  */
 async function extractPositionedTextWithPdfJs(buffer: ArrayBuffer): Promise<string> {
   const pdfjs = await import("pdfjs-dist");
@@ -452,27 +712,36 @@ async function extractPositionedTextWithPdfJs(buffer: ArrayBuffer): Promise<stri
     const page = await pdf.getPage(pageNum);
     const content = await page.getTextContent();
 
-    // Agrupa itens de texto por linha (coordenada Y aproximada) e ordena por X (esquerda -> direita)
-    const rows: Array<{ y: number; items: Array<{ x: number; str: string }> }> = [];
+    const rows: Array<{ y: number; items: Array<{ x: number; w: number; str: string }> }> = [];
     for (const rawItem of content.items) {
       if (!("str" in rawItem) || !rawItem.str.trim()) continue;
       const transform = rawItem.transform as number[];
       const x = transform?.[4] ?? 0;
       const y = transform?.[5] ?? 0;
+      const w = "width" in rawItem && typeof rawItem.width === "number" ? rawItem.width : 0;
 
       let row = rows.find((r) => Math.abs(r.y - y) <= 4);
       if (!row) {
         row = { y, items: [] };
         rows.push(row);
       }
-      row.items.push({ x, str: rawItem.str });
+      row.items.push({ x, w, str: rawItem.str });
     }
 
-    // Ordena linhas de cima para baixo (Y maior primeiro no sistema de coordenadas PDF)
     rows.sort((a, b) => b.y - a.y);
     const pageLines = rows.map((row) => {
       row.items.sort((a, b) => a.x - b.x);
-      return row.items.map((it) => it.str).join(" ").replace(/\s+/g, " ").trim();
+      let lineStr = "";
+      for (let idx = 0; idx < row.items.length; idx++) {
+        const it = row.items[idx];
+        if (idx > 0) {
+          const prev = row.items[idx - 1];
+          const gap = it.x - (prev.x + prev.w);
+          lineStr += gap > 38 ? " | " : " ";
+        }
+        lineStr += it.str;
+      }
+      return lineStr.replace(/[ \t]+/g, " ").trim();
     });
     pageTexts.push(pageLines.join("\n"));
   }
@@ -480,9 +749,6 @@ async function extractPositionedTextWithPdfJs(buffer: ArrayBuffer): Promise<stri
   return pageTexts.join("\n\n");
 }
 
-/**
- * Fallback leve caso PDF.js não consiga abrir em ambiente restrito
- */
 async function extractRawFallbackText(buffer: ArrayBuffer): Promise<string> {
   const bytes = new Uint8Array(buffer);
   const rawLatin1 = new TextDecoder("latin1").decode(bytes);
@@ -502,18 +768,22 @@ async function extractRawFallbackText(buffer: ArrayBuffer): Promise<string> {
 }
 
 /**
- * Extrai metadados comerciais, EUDR e tabela de lotes de um PDF de contrato oficial da FAF Coffees.
+ * Extrai metadados comerciais, EUDR, tabela de lotes e faz correspondência automática
+ * com a lista interna de clientes a partir de um PDF de contrato oficial da FAF Coffees.
  */
-export async function extractContractMetadataFromPdf(file: File): Promise<ExtractedPdfContractData> {
+export async function extractContractMetadataFromPdf(
+  file: File,
+  internalClients?: Array<{ name: string; country?: string }>
+): Promise<ExtractedPdfContractData> {
   const buffer = await file.arrayBuffer();
   try {
     const text = await extractPositionedTextWithPdfJs(buffer);
-    const parsed = parseFafContractText(text, file.name);
+    const parsed = parseFafContractText(text, file.name, internalClients);
     parsed.extractionEngine = "pdfjs";
     return parsed;
   } catch {
     const fallbackText = await extractRawFallbackText(buffer);
-    const parsed = parseFafContractText(fallbackText, file.name);
+    const parsed = parseFafContractText(fallbackText, file.name, internalClients);
     parsed.extractionEngine = "fallback";
     return parsed;
   }

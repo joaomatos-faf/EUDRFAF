@@ -6,6 +6,7 @@ import { LotEditor } from "./LotEditor";
 import type { DraftLotItem } from "./types";
 import type { PlotMasterRecord } from "@/app/lib/plotMasterData";
 import type { ContractMetadata, ContractRecord } from "@/app/lib/contractStore";
+import { getSavedClientsList } from "@/app/lib/clientsStore";
 import { extractContractMetadataFromPdf } from "@/app/lib/pdfContractParser";
 import { useTranslation } from "@/app/hooks/useTranslation";
 
@@ -88,7 +89,8 @@ export function ContractForm({
 
     setIsParsingPdf(true);
     try {
-      const extracted = await extractContractMetadataFromPdf(file);
+      const internalClients = getSavedClientsList();
+      const extracted = await extractContractMetadataFromPdf(file, internalClients);
       onMetadataChange("officialContractName", file.name);
       if (extracted.contractCode) {
         onContractCodeChange(extracted.contractCode);
@@ -108,8 +110,8 @@ export function ContractForm({
       if (extracted.netWeightKg) {
         onMetadataChange("netWeightKg", extracted.netWeightKg);
       }
-      if (extracted.ncmCode) {
-        onMetadataChange("ncmCode", extracted.ncmCode);
+      if (extracted.ncmCode || !metadata.ncmCode) {
+        onMetadataChange("ncmCode", extracted.ncmCode || "0901.11.10");
       }
       if (extracted.incoterm) {
         onMetadataChange("incoterm", extracted.incoterm);
@@ -191,7 +193,20 @@ export function ContractForm({
 
       const summaryParts: string[] = [];
       if (extracted.contractCode) summaryParts.push(extracted.contractCode);
-      if (extracted.clientName) summaryParts.push(extracted.clientName);
+      if (extracted.matchedClient) {
+        const { matchedName, matchedFrom } = extracted.matchedClient;
+        if (matchedName.toLowerCase() !== matchedFrom.toLowerCase()) {
+          summaryParts.push(
+            `${matchedName} (${tr("associado de", "matched from")} "${matchedFrom}")`
+          );
+        } else {
+          summaryParts.push(`${matchedName} (${tr("lista interna", "internal list")})`);
+        }
+      } else if (extracted.clientName) {
+        summaryParts.push(extracted.clientName);
+      }
+      if (extracted.contractDate) summaryParts.push(extracted.contractDate);
+      if (extracted.harvestYear) summaryParts.push(`${tr("Safra", "Crop")} ${extracted.harvestYear}`);
       if (extracted.lots.length > 0) {
         summaryParts.push(
           `${extracted.lots.length} ${tr("lote(s)", "lot(s)")} (${extracted.lots.map((l) => l.lotNumber).join(", ")})`
@@ -252,6 +267,7 @@ export function ContractForm({
             value={clientName}
             onChange={onClientNameChange}
             placeholder={tr("Selecione o cliente...", "Select the client...")}
+            darkMode={true}
           />
         </label>
         <label>
