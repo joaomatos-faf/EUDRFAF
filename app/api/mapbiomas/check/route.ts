@@ -1,6 +1,7 @@
 import {
   buildShapefileZip,
   calculateAreaHectares,
+  computeGeometryHash,
   sanitizePlotId,
   simplifyGeometry,
   type GeometryData,
@@ -370,17 +371,6 @@ function buildManualVerificationLinks(geometry: GeometryData) {
     sicarUrl: "https://consulta.car.gov.br/",
     ibamaUrl: "https://pam.ibama.gov.br/",
   };
-}
-
-async function computeGeometryHash(geometry: GeometryData): Promise<string> {
-  const coordsStr = geometry.polygons
-    .map((poly) => poly.map((ring) => ring.map(([lon, lat]) => `${lon.toFixed(6)},${lat.toFixed(6)}`).join(";")).join("|"))
-    .join("#");
-  const msgUint8 = new TextEncoder().encode(coordsStr);
-  const hashBuffer = await crypto.subtle.digest("SHA-256", msgUint8);
-  return Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
 }
 
 const memoryMapbiomasCache = new Map<string, MapbiomasResponsePayload>();

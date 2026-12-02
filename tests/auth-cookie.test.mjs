@@ -30,8 +30,9 @@ test("verifySessionToken rejeita tokens adulterados ou com assinatura inválida"
   const token = await createSessionToken(payload, 3600);
   const [b64, sig] = token.split(".");
 
-  // Adulterando a assinatura
-  const tamperedSig = sig.slice(0, -4) + "0000";
+  // Adulterando a assinatura de forma determinística (sem chance de colisão)
+  const lastChar = sig.slice(-1);
+  const tamperedSig = sig.slice(0, -1) + (lastChar === "0" ? "1" : "0");
   assert.equal(await verifySessionToken(`${b64}.${tamperedSig}`), null);
 
   // Adulterando o payload

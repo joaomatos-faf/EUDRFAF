@@ -75,19 +75,24 @@ export function useR2Publish(
 
   const handleDownloadR2GeoJsonDirect = useCallback(async (key: string) => {
     try {
-      const res = await fetch(`/api/r2/download?key=${encodeURIComponent(key)}`);
-      const data = await res.json();
-      if (data.success && data.downloadUrl) {
-        const a = document.createElement("a");
-        a.href = data.downloadUrl;
-        a.download = `${normalizedId}.geojson`;
-        a.target = "_blank";
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-      } else {
-        throw new Error(data.error || tr("Não foi possível obter a URL do R2.", "Could not get the R2 URL."));
+      const res = await fetch(`/api/r2/download?key=${encodeURIComponent(key)}`, {
+        credentials: "include",
+      });
+      if (!res.ok) {
+        const errData = await res.json().catch(() => ({}));
+        throw new Error(
+          errData.error || tr("Não foi possível baixar o arquivo do R2.", "Could not download the file from R2.")
+        );
       }
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = blobUrl;
+      a.download = key.split("/").pop() || `${normalizedId}.geojson`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(blobUrl);
     } catch (err) {
       const msg = err instanceof Error ? err.message : tr("Erro ao baixar.", "Download error.");
       alert(`⚠️ ${msg}`);

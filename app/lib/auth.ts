@@ -24,8 +24,10 @@ function hexToBuffer(hex: string): Uint8Array {
 }
 
 export async function getSessionSecret(): Promise<string> {
+  let isCloudflareRuntime = false;
   try {
     const cf = await import("cloudflare:workers");
+    isCloudflareRuntime = Boolean(cf && typeof cf === "object" && "env" in cf);
     if (cf?.env?.SESSION_SECRET && typeof cf.env.SESSION_SECRET === "string" && cf.env.SESSION_SECRET.trim().length > 0) {
       return cf.env.SESSION_SECRET;
     }
@@ -35,8 +37,8 @@ export async function getSessionSecret(): Promise<string> {
     return process.env.SESSION_SECRET;
   }
 
-  // Em ambiente local de desenvolvimento ou testes automatizados onde o secret não foi fornecido
-  if (typeof process !== "undefined" && (process.env?.NODE_ENV === "test" || process.env?.NODE_ENV === "development" || !process.env?.NODE_ENV)) {
+  // Em Cloudflare Workers (produção/preview), SESSION_SECRET é obrigatório — nunca usar fallback estático
+  if (!isCloudflareRuntime && typeof process !== "undefined" && process.env?.NODE_ENV !== "production") {
     return "test_session_secret_for_local_environment_only";
   }
 

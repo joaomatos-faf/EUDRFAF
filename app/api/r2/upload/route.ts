@@ -251,9 +251,12 @@ export async function POST(request: Request) {
     }
 
     // 6. Upload to Cloudflare R2
-    const success = await uploadToR2(key, fileBuffer, mimeType);
-    if (!success) {
-      return Response.json({ error: "Falha ao gravar arquivo no Cloudflare R2." }, { status: 500 });
+    const uploadRes = await uploadToR2(key, fileBuffer, mimeType);
+    if (!uploadRes?.success) {
+      return Response.json(
+        { error: uploadRes?.error || "Falha ao gravar arquivo no Cloudflare R2." },
+        { status: 500 }
+      );
     }
 
     return Response.json({

@@ -144,7 +144,12 @@ async function processContractLots(
       }
 
       // Copiar o arquivo GeoJSON real para a nuvem Cloudflare R2
-      await uploadToR2(targetKey, geojsonContent, "application/geo+json");
+      const uploadRes = await uploadToR2(targetKey, geojsonContent, "application/geo+json");
+      if (!uploadRes?.success) {
+        throw new Error(
+          uploadRes?.error || `Falha ao gravar o GeoJSON do talhão ${plotId} no Cloudflare R2.`
+        );
+      }
 
       processedPlots.push({
         plotId,
@@ -478,7 +483,13 @@ export async function DELETE(request: Request) {
 
     await loadContractsFromR2();
     deleteContract(id);
-    await saveContractsToR2();
+    const saved = await saveContractsToR2();
+    if (!saved) {
+      return Response.json(
+        { error: "Falha ao atualizar o índice de contratos no Cloudflare R2 após exclusão." },
+        { status: 500 }
+      );
+    }
 
     return new Response(
       JSON.stringify({ success: true, message: `Contrato ${id} excluído com sucesso.` }),

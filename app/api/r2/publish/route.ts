@@ -70,7 +70,13 @@ export async function POST(request: Request) {
     const geojsonKey = `mapping_eudr_data/${cleanRegion}/${cleanSupplier}/${cleanFarm}/${cleanPlotId}.geojson`;
 
     // Upload APENAS do arquivo GeoJSON para o Cloudflare R2
-    await uploadToR2(geojsonKey, geojsonContent, "application/geo+json");
+    const uploadRes = await uploadToR2(geojsonKey, geojsonContent, "application/geo+json");
+    if (!uploadRes?.success) {
+      return Response.json(
+        { error: uploadRes?.error || "Falha ao gravar GeoJSON no Cloudflare R2." },
+        { status: 500 }
+      );
+    }
 
     const record: PublishedPlotRecord = {
       id: `pub-${Date.now()}`,
@@ -89,7 +95,13 @@ export async function POST(request: Request) {
       geojsonKey,
     };
 
-    await addPublishedPlot(record);
+    const savedIndex = await addPublishedPlot(record);
+    if (!savedIndex) {
+      return Response.json(
+        { error: "GeoJSON enviado, mas falhou ao atualizar o índice de talhões publicados no R2." },
+        { status: 500 }
+      );
+    }
 
     return new Response(
       JSON.stringify({

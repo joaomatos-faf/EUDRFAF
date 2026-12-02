@@ -63,7 +63,10 @@ export async function POST(request: Request) {
           const contractCode = targetKey.replace("contratos_clientes/", "").replace(".geojson", "");
           await loadContractsFromR2();
           if (deleteContract(contractCode)) {
-            await saveContractsToR2();
+            const saved = await saveContractsToR2();
+            if (!saved) {
+              failed.push(targetKey);
+            }
           }
         }
       } else {
